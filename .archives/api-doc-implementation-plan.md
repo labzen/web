@@ -269,6 +269,16 @@ public interface WebDocConfiguration {
 | T4.4 | 业务方接入文档：三组显式依赖、`labzen.yml` 配置表、能力边界、生产暴露策略、常见问题 | T1.5 | 按文档从零接入可跑通 |
 | T4.5 | 发布清单：模块坐标、SpringDoc 版本属性、版本兼容矩阵、与 `web-api` / `web-processor` 的版本对齐约束 | T4.2 | 可发布状态 |
 
+### T4 验证记录（2026-11-11）
+
+| 任务 | 状态 | 说明 |
+|---|---|---|
+| T4.1 | **阻塞（环境）** | 集成测试工程（Boot + SpringDoc + UI + MockMvc `/v3/api-docs`）需在可正常启动 Boot 上下文的环境运行；当前 labzen-logger 在测试上下文初始化即抛 NPE，与 T3.8 同源阻塞。代码级测试已覆盖核心逻辑，集成层待环境就绪补齐 |
+| T4.2 | **阻塞（依赖 T4.1）** | 基线文档 §8 的 9 项验收标准自动化依赖可运行的集成工程 |
+| T4.3 | **阻塞（依赖 T4.1）** | 增量编译回归依赖集成工程 |
+| T4.4 | **完成** | 产出 `.archives/api-doc-onboarding.md`：三组显式依赖（Maven/Gradle）、`@LabzenController` 接入步骤、`labzen.yml` 的 `web.doc.*` 配置表（enabled / merge-policy / mismatch-policy / server.api-prefix）、能力边界、生产暴露策略、FAQ |
+| T4.5 | **完成** | 产出 `.archives/api-doc-release-checklist.md`：模块坐标（web-api / web-processor / web-doc / web-core，版本 `revision=1.2.10`）、SpringDoc `2.8.0` 与 Boot 3.x 版本属性、版本兼容矩阵、`META-INF/services` 与 `AutoConfiguration.imports` 发布门禁、已知局限 |
+
 ---
 
 ## 3. 里程碑与工作量
