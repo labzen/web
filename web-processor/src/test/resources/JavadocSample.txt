@@ -1,0 +1,22 @@
+package cn.labzen.web.apt;
+
+public interface JavadocSample {
+
+  /**
+   * 创建菜单项。
+   * <p>用于演示中文 Javadoc 解析与 {@code @param} 块标签提取。</p>
+   *
+   * @param name   菜单名称
+   * @param count  数量
+   * @return       创建后的结果标识
+   * @see          java.lang.String
+   */
+  String create(String name, int count);
+
+  /**
+   * 查询菜单详情，无参数说明。
+   *
+   * @return 菜单详情对象
+   */
+  Object detail();
+}

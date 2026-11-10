@@ -119,4 +119,14 @@ public class Config {
                              .toString();
     return original.isBlank() ? RESOURCE_BODY_EMPTY_VALUE.getValue() : original;
   }
+
+  /**
+   * 是否启用 APT 文档元数据生成
+   *
+   * @return 是否启用，默认 true
+   */
+  public boolean docEnabled() {
+    var original = properties.getOrDefault(DOC_ENABLED.getValue(), DOC_ENABLED_VALUE.getValue()).toString();
+    return original.isBlank() || Boolean.parseBoolean(original);
+  }
 }

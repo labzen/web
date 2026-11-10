@@ -58,7 +58,12 @@ public enum ConfigKeys {
    * <li> REJECT - 生成为 @RequestBody，空请求体或字面量 null 请求体由框架按 400 处理
    * <li> ALLOW  - 生成为 @RequestBody(required = false)，空请求体时以资源类型的空实例兜底，与表单模式语义对齐
    */
-  RESOURCE_BODY_EMPTY("processor.resource-body.empty");
+  RESOURCE_BODY_EMPTY("processor.resource-body.empty"),
+
+  /**
+   * 是否启用 APT 文档元数据生成（生成 {@code <Name>ControllerDoc} 元数据类并向 Impl 注入 {@code @LabzenApiDoc}），默认开启
+   */
+  DOC_ENABLED("processor.doc.enabled");
 
   private final String value;
 }

@@ -3,6 +3,7 @@ package cn.labzen.web.apt.processor;
 import cn.labzen.web.apt.internal.context.ControllerContext;
 
 public sealed interface InternalProcessor permits CreativeProcessor,
+                                                  DocumentProcessor,
                                                   EvaluateFieldsProcessor,
                                                   EvaluateMethodsProcessor,
                                                   MetadataGenerateProcessor,
@@ -15,8 +16,9 @@ public sealed interface InternalProcessor permits CreativeProcessor,
   int PRIORITY_READ_ANNOTATION = 3;
   int PRIORITY_EVALUATE_FIELDS = 4;
   int PRIORITY_EVALUATE_METHODS = 5;
-  int PRIORITY_CREATIVE = 6;
-  int PRIORITY_METADATA = 7;
+  int PRIORITY_DOCUMENT = 6;
+  int PRIORITY_CREATIVE = 7;
+  int PRIORITY_METADATA = 8;
 
   void process(ControllerContext context);
 

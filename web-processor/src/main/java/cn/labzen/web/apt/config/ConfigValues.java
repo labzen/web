@@ -19,7 +19,8 @@ public enum ConfigValues {
   API_VERSION_HEADER_VND_VALUE("app"),
   API_VERSION_PARAMETER_NAME_VALUE("version"),
   RESOURCE_BINDING_VALUE("FORM"),
-  RESOURCE_BODY_EMPTY_VALUE("REJECT");
+  RESOURCE_BODY_EMPTY_VALUE("REJECT"),
+  DOC_ENABLED_VALUE("true");
 
   private final String value;
 }

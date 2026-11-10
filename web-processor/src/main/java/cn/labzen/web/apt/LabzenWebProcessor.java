@@ -2,6 +2,7 @@ package cn.labzen.web.apt;
 
 import cn.labzen.web.apt.config.Config;
 import cn.labzen.web.apt.config.ConfigLoader;
+import cn.labzen.web.apt.internal.MessagingDelegator;
 import cn.labzen.web.apt.internal.context.AnnotationProcessorContext;
 import cn.labzen.web.apt.internal.context.ControllerContext;
 import cn.labzen.web.apt.processor.InternalProcessor;
@@ -61,9 +62,10 @@ public class LabzenWebProcessor extends AbstractProcessor {
 
     AnnotationProcessorContext context = new AnnotationProcessorContext(processingEnv.getElementUtils(),
         processingEnv.getTypeUtils(),
-        processingEnv.getMessager(),
+        new MessagingDelegator(processingEnv.getMessager()),
         processingEnv.getFiler(),
-        config);
+        config,
+        processingEnv);
 
     // 设置全局静态访问的上下文
     CONTEXT_HOLDER.set(context);
@@ -185,7 +187,9 @@ public class LabzenWebProcessor extends AbstractProcessor {
       DeferredController existing = findDeferredController(context.getSource());
       DeferredController deferred = existing !=
                                     null ? existing.incrementRetry() : new DeferredController(context.getSource());
-      deferredControllers.remove(existing);
+      if (existing != null) {
+        deferredControllers.remove(existing);
+      }
       deferredControllers.add(deferred);
       handleUncaughtError(context.getSource(), e, deferred.canRetry());
       getContext().messaging()

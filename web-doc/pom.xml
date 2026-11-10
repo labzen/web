@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xmlns="http://maven.apache.org/POM/4.0.0"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <artifactId>web-parent</artifactId>
+    <groupId>cn.labzen</groupId>
+    <version>${revision}</version>
+    <relativePath>../web-parent</relativePath>
+  </parent>
+
+  <artifactId>web-doc</artifactId>
+  <packaging>jar</packaging>
+  <name>Labzen.Web.Doc</name>
+  <description>Labzen.Web-Doc - APT 元数据驱动的 OpenAPI 增量合并（与 NextDoc4j 共存）</description>
+
+  <dependencies>
+    <dependency>
+      <groupId>cn.labzen</groupId>
+      <artifactId>web-api</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>cn.labzen</groupId>
+      <artifactId>spring</artifactId>
+    </dependency>
+
+    <!-- SpringDoc 2.8：扩展点（OperationCustomizer / GlobalOpenApiCustomizer / ModelConverter Bean 式注册） -->
+    <dependency>
+      <groupId>org.springdoc</groupId>
+      <artifactId>springdoc-openapi-starter-webmvc-api</artifactId>
+    </dependency>
+
+    <!-- 运行时解析 APT 文档元数据 JSON；消费端（Spring Boot 应用）必然提供 Jackson -->
+    <dependency>
+      <groupId>com.fasterxml.jackson.core</groupId>
+      <artifactId>jackson-databind</artifactId>
+      <scope>provided</scope>
+    </dependency>
+
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-autoconfigure</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-web</artifactId>
+      <scope>provided</scope>
+    </dependency>
+
+    <!-- Test dependencies -->
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+</project>

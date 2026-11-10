@@ -80,5 +80,12 @@
       <artifactId>web-core</artifactId>
       <scope>test</scope>
     </dependency>
+    <!-- 门禁探针（T0.4）仅测试作用域，验证 SpringDoc 2.x 扩展点的包名拼写与 ModelConverter 注册机制；非 web-processor 运行时依赖 -->
+    <dependency>
+      <groupId>org.springdoc</groupId>
+      <artifactId>springdoc-openapi-starter-webmvc-api</artifactId>
+      <version>2.8.0</version>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 </project>

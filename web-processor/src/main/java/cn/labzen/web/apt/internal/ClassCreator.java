@@ -466,6 +466,8 @@ public final class ClassCreator {
             ve.getSimpleName());
         /* Class 字面量 → e.g. IOException.class */
         case TypeMirror tm -> annotationSpecBuilder.addMember(key, "$T.class", tm);
+        /* 类型名 Class 字面量 → e.g. SomeMeta.class（APT 文档元数据类引用） */
+        case TypeName tn -> annotationSpecBuilder.addMember(key, "$T.class", tn);
         /* 嵌套注解 */
         case AnnotationMirror nested -> {
           var nestedSpec = buildAnnotationSpec(new ElementAnnotation(ClassName.get((TypeElement) nested.getAnnotationType()
