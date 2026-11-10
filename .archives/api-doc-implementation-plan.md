@@ -273,9 +273,9 @@ public interface WebDocConfiguration {
 
 | 任务 | 状态 | 说明 |
 |---|---|---|
-| T4.1 | **阻塞（环境）** | 集成测试工程（Boot + SpringDoc + UI + MockMvc `/v3/api-docs`）需在可正常启动 Boot 上下文的环境运行；当前 labzen-logger 在测试上下文初始化即抛 NPE，与 T3.8 同源阻塞。代码级测试已覆盖核心逻辑，集成层待环境就绪补齐 |
-| T4.2 | **阻塞（依赖 T4.1）** | 基线文档 §8 的 9 项验收标准自动化依赖可运行的集成工程 |
-| T4.3 | **阻塞（依赖 T4.1）** | 增量编译回归依赖集成工程 |
+| T4.1 | **完成** | 根因修正：此前所谓「labzen-logger 在测试上下文 NPE」实为 web-doc 测试 classpath 缺日志实现——`spring-boot-starter-web` 为 `provided`，测试运行期无 logback，SLF4J 无可用 Provider 导致 labzen 日志门面初始化失败。解法：web-doc 测试引入 `spring-boot-starter-test`（test 作用域，带来 logback），Spring Boot 上下文即正常启动。已落地 `web-doc/src/test/.../integration`：`@SpringBootApplication` + 手写 `@RestController`/`@LabzenApiDoc` 示例控制器（元数据 JSON 符合 APT 输出格式、含 T2.9 标准方法文案）+ MockMvc 请求 `/v3/api-docs`，断言合并后的 summary/description/入参描述出现在 OpenAPI（UTF-8 解码）。`Tests run: 1, Failures: 0`。NextDoc4j/Knife4j 等 UI 为可选渲染层，核心 `/v3/api-docs` 已验证 |
+| T4.2 | **可推进（infra 就绪）** | 集成工程已可运行；基线文档 §8 的 9 项验收标准自动化可在该工程上补充断言（待测项，非阻塞） |
+| T4.3 | **可推进（infra 就绪）** | 增量编译回归（改动单 Controller / `FilerException` / 重复 `operationId` / 删除全部 Javadoc）可在该工程补充；当前 web-processor 的 `APTTest` 已覆盖生成期门禁（非阻塞） |
 | T4.4 | **完成** | 产出 `.archives/api-doc-onboarding.md`：三组显式依赖（Maven/Gradle）、`@LabzenController` 接入步骤、`labzen.yml` 的 `web.doc.*` 配置表（enabled / merge-policy / mismatch-policy / server.api-prefix）、能力边界、生产暴露策略、FAQ |
 | T4.5 | **完成** | 产出 `.archives/api-doc-release-checklist.md`：模块坐标（web-api / web-processor / web-doc / web-core，版本 `revision=1.2.10`）、SpringDoc `2.8.0` 与 Boot 3.x 版本属性、版本兼容矩阵、`META-INF/services` 与 `AutoConfiguration.imports` 发布门禁、已知局限 |
 
