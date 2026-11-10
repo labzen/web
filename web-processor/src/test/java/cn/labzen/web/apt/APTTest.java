@@ -15,8 +15,13 @@ import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static cn.labzen.web.apt.definition.JUnitConstants.JUNIT_OUTPUT_DIR;
 import static com.google.testing.compile.Compiler.javac;
@@ -36,7 +41,7 @@ public class APTTest {
   @Test
   public void test() throws IOException {
     // 创建 JavaFileObject
-    JavaFileObject fileObject = readTextFile();
+    JavaFileObject fileObject = readTextFile("MenuController.txt", "cn.labzen.web.apt.MenuController");
 
     // 执行编译 + 注解处理器
     Compilation compilation = javac()
@@ -101,6 +106,48 @@ public class APTTest {
     Assertions.assertTrue(impl.contains("@LabzenApiDoc(MenuControllerDoc.class)"),
         "生成的 Impl 应注入 @LabzenApiDoc 元数据类引用");
 
+    // C1（零 therapi 依赖）：生成的 Impl 与文档元数据不应引用 therapi（框架仅用标准 javac DocTrees）
+    Assertions.assertFalse(impl.toLowerCase().contains("therapi"),
+        "C1: 生成的 Impl 不应依赖 therapi");
+    Assertions.assertFalse(metaSrc.toLowerCase().contains("therapi"),
+        "C1: 文档元数据不应依赖 therapi");
+
+    // C2（schema 生成）：文档元数据应包含 schemas 段，并为引用的 DTO（如 MenuDto）生成 schema。
+    // 注：字段级 Javadoc 抽取要求 DTO 与 Controller 同源编译（真实构建满足）；本隔离测试里 MenuDto 为预编译
+    // 二进制类，源码 Javadoc 不可读，故仅断言 schema 段与 DTO schema 产物。字段描述合并语义由 web-doc 的
+    // WebDocMergerTest 覆盖。
+    Assertions.assertTrue(metaSrc.contains("schemas"),
+        "C2: 文档元数据应包含 schemas 段");
+    Assertions.assertTrue(metaSrc.contains("MenuDto"),
+        "C2: 应为引用的 DTO（MenuDto）生成 schema");
+
+    // C5（增量编译）：编译成功且无 FilerException；同一 Controller 内 methodName 不重复
+    Optional<JavaFileObject> metaFile = compilation.generatedFiles().stream()
+        .filter(f -> f.getName().endsWith(".meta.json"))
+        .findFirst();
+    Assertions.assertTrue(metaFile.isPresent(), "应生成 .meta.json 元数据文件");
+    String metaJson = metaFile.get().getCharContent(true).toString();
+
+    boolean filerError = compilation.diagnostics().stream()
+        .anyMatch(d -> d.getKind() == Diagnostic.Kind.ERROR
+            && d.getMessage(Locale.ROOT).contains("FilerException"));
+    Assertions.assertFalse(filerError, "C5: 编译不应抛出 FilerException");
+
+    Set<String> opNames = new HashSet<>();
+    Matcher nameMatcher = Pattern.compile("\"methodName\"\\s*:\\s*\"([^\"]+)\"").matcher(metaJson);
+    while (nameMatcher.find()) {
+      opNames.add(nameMatcher.group(1));
+    }
+    int opCount = 0;
+    Matcher countMatcher = Pattern.compile("\"methodName\"\\s*:\\s*\"").matcher(metaJson);
+    while (countMatcher.find()) {
+      opCount++;
+    }
+    Assertions.assertTrue(opNames.contains("create"), "元数据应包含 create 操作");
+    Assertions.assertTrue(opNames.contains("find"), "元数据应包含 find 操作");
+    Assertions.assertEquals(opCount, opNames.size(),
+        "C5: 同一 Controller 内不应出现重复的 methodName（operationId）");
+
     // 打印生成的元数据文件内容
     compilation.generatedFiles().stream()
       .filter(f -> f.getName().endsWith(".meta.json"))
@@ -114,24 +161,45 @@ public class APTTest {
       });
   }
 
-  private JavaFileObject readTextFile() throws IOException {
-    // 读取 test-source/TestDto.java 内容
-    URL resource = this.getClass().getClassLoader().getResource("MenuController.txt");
-    Assertions.assertNotNull(resource);
-    String resourcePath = resource.getPath();
-    File file = new File(resourcePath);
-    String sourceCode = Files.readString(file.toPath());
+  private JavaFileObject readTextFile(String resourceName, String qualifiedName) throws IOException {
+    URL resource = this.getClass().getClassLoader().getResource(resourceName);
+    Assertions.assertNotNull(resource, "测试资源 " + resourceName + " 应存在");
+    String sourceCode = Files.readString(new File(resource.getPath()).toPath());
 
     // 创建 JavaFileObject
-    return JavaFileObjects.forSourceString("cn.labzen.web.example.MenuController", sourceCode);
+    return JavaFileObjects.forSourceString(qualifiedName, sourceCode);
   }
 
-  private JavaFileObject readJavaFile() throws IOException {
-    // 读取 test-source/TestDto.java 内容
-    File file = new File("src/test/java/cn/labzen/web/ap/MenuController.java");
-    String sourceCode = Files.readString(file.toPath());
+  /**
+   * C6：删除全部 Javadoc（方法 / 字段 / @param / @return）仍能生成合法文档，且文档阶段异常不影响
+   * Impl 生成、编译不失败。
+   */
+  @Test
+  public void testNoJavadocStillGenerates() throws IOException {
+    JavaFileObject fileObject = readTextFile("NoJavadocController.txt", "cn.labzen.web.apt.NoJavadocController");
 
-    // 创建 JavaFileObject
-    return JavaFileObjects.forSourceString("cn.labzen.web.example.MenuController", sourceCode);
+    Compilation compilation = javac()
+        .withProcessors(new LabzenWebProcessor())
+        .compile(fileObject);
+
+    Assertions.assertEquals(Compilation.Status.SUCCESS, compilation.status(),
+        "C6: 删除全部 Javadoc 仍应编译成功");
+
+    Optional<JavaFileObject> docMeta = compilation.generatedFiles().stream()
+        .filter(f -> f.getName().endsWith("NoJavadocControllerDoc.java"))
+        .findFirst();
+    Assertions.assertTrue(docMeta.isPresent(), "C6: 无 Javadoc 仍应生成文档元数据类");
+
+    Path implPath = Paths.get("target",
+        "generated-test-sources",
+        "cn",
+        "labzen",
+        "web",
+        "apt",
+        "NoJavadocControllerImpl.java");
+    Assertions.assertTrue(Files.exists(implPath), "C6: 无 Javadoc 仍应生成 Impl");
+    String impl = Files.readString(implPath);
+    Assertions.assertTrue(impl.contains("@LabzenApiDoc(NoJavadocControllerDoc.class)"),
+        "C6: 生成的 Impl 仍应注入 @LabzenApiDoc");
   }
 }

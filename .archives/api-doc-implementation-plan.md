@@ -274,10 +274,12 @@ public interface WebDocConfiguration {
 | 任务 | 状态 | 说明 |
 |---|---|---|
 | T4.1 | **完成** | 根因修正：此前所谓「labzen-logger 在测试上下文 NPE」实为 web-doc 测试 classpath 缺日志实现——`spring-boot-starter-web` 为 `provided`，测试运行期无 logback，SLF4J 无可用 Provider 导致 labzen 日志门面初始化失败。解法：web-doc 测试引入 `spring-boot-starter-test`（test 作用域，带来 logback），Spring Boot 上下文即正常启动。已落地 `web-doc/src/test/.../integration`：`@SpringBootApplication` + 手写 `@RestController`/`@LabzenApiDoc` 示例控制器（元数据 JSON 符合 APT 输出格式、含 T2.9 标准方法文案）+ MockMvc 请求 `/v3/api-docs`，断言合并后的 summary/description/入参描述出现在 OpenAPI（UTF-8 解码）。`Tests run: 1, Failures: 0`。NextDoc4j/Knife4j 等 UI 为可选渲染层，核心 `/v3/api-docs` 已验证 |
-| T4.2 | **可推进（infra 就绪）** | 集成工程已可运行；基线文档 §8 的 9 项验收标准自动化可在该工程上补充断言（待测项，非阻塞） |
-| T4.3 | **可推进（infra 就绪）** | 增量编译回归（改动单 Controller / `FilerException` / 重复 `operationId` / 删除全部 Javadoc）可在该工程补充；当前 web-processor 的 `APTTest` 已覆盖生成期门禁（非阻塞） |
+| T4.2 | **完成（自动化 7/9，C7/C8 为人工/可选）** | 基线文档 §8 九项验收标准的自动化断言已落地：<br>· C1 中文 operation description 出现在 `/v3/api-docs`（web-doc `ApiDocAcceptanceTest`）+ 业务方零 therapi 依赖（web-processor `APTTest` 断言生成代码不含 therapi；fixture 仅 `@LabzenController` + Javadoc，无文档注解 / 无 `annotationProcessorPaths` / 无 therapi）<br>· C2 标准响应信封（Meta/Pagination/Cache/Security 命名 schema + 200 响应，web-doc `ApiDocAcceptanceTest`）+ schema 段生成与 DTO schema 产物（web-processor `APTTest`）+ 字段描述合并语义（web-doc `WebDocMergerTest`）；注：孤立测试中 MenuDto 为预编译二进制类、源码 Javadoc 不可读，字段级抽取由真实同源构建覆盖<br>· C3 `/v3/api-docs` 的 paths 与运行时 `RequestMappingHandlerMapping` 注册一致（web-doc `ApiDocAcceptanceTest`，仅比较 `/sample` 下路径以排除 Boot 自动 `/error`）<br>· C4 `mismatch-policy` / `merge-policy` 各取值行为符合 §5（web-doc `MismatchPolicyResolverTest` 4 例 + `WebDocMergerTest` 策略矩阵；默认 WARN+MERGE_FILL 由集成测试中文描述齐全面验证）<br>· C9 `openapi` 字段为 SpringDoc 决定的 3.x（web-doc `ApiDocAcceptanceTest`） |
+| T4.3 | **完成（自动化）** | 增量编译回归断言已落地于 web-processor `APTTest`：<br>· C5 编译成功且无 `FilerException`、同一 Controller 内 `methodName`（operationId）不重复<br>· C6 删除全部 Javadoc 仍能编译成功、仍生成合法 `Doc` 元数据类与注入 `@LabzenApiDoc` 的 Impl（`NoJavadocController.txt` fixture + `testNoJavadocStillGenerates`） |
 | T4.4 | **完成** | 产出 `.archives/api-doc-onboarding.md`：三组显式依赖（Maven/Gradle）、`@LabzenController` 接入步骤、`labzen.yml` 的 `web.doc.*` 配置表（enabled / merge-policy / mismatch-policy / server.api-prefix）、能力边界、生产暴露策略、FAQ |
 | T4.5 | **完成** | 产出 `.archives/api-doc-release-checklist.md`：模块坐标（web-api / web-processor / web-doc / web-core，版本 `revision=1.2.10`）、SpringDoc `2.8.0` 与 Boot 3.x 版本属性、版本兼容矩阵、`META-INF/services` 与 `AutoConfiguration.imports` 发布门禁、已知局限 |
+
+> C7（未引入 SpringDoc 的业务工程无 `ClassNotFoundException`、给出接入诊断）由 `web-doc` 的 `@ConditionalOnClass` 条件装配 + 接入清单文档保障，属代码审查/人工项；C8（NextDoc4j / Knife4j UI 冒烟）为可选渲染层，未纳入自动化。 |
 
 ---
 
