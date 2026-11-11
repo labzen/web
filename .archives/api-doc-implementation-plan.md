@@ -75,7 +75,8 @@ public interface ApiDocMetadata {
 
 ### 1.5 配置读取链路
 
-`web-doc` 依赖 `cn.labzen:spring`（`provided`），按 `WebCoreConfiguration` 的范式定义：
+`web-doc` 依赖 `cn.labzen:spring`，按 `WebCoreConfiguration` 的范式在 `cn.labzen.web.doc.meta` 包下定义
+`WebDocConfiguration`（`namespace=web`），并由 `WebDocMeta`（`DeclaredComponent`）声明包路径：
 
 ```java
 @Configured(namespace = "web")
@@ -83,10 +84,10 @@ public interface WebDocConfiguration {
   @Item(path = "doc.enabled", required = false, defaultValue = "true")
   boolean enabled();
 
-  @Item(path = "doc.metadata.mismatch-policy", required = false, defaultValue = "WARN")
+  @Item(path = "doc.mismatch-policy", required = false, defaultValue = "WARN")
   MismatchPolicy mismatchPolicy();
 
-  @Item(path = "doc.metadata.merge-policy", required = false, defaultValue = "MERGE_FILL")
+  @Item(path = "doc.merge-policy", required = false, defaultValue = "MERGE_FILL")
   MergePolicy mergePolicy();
 }
 ```
@@ -104,7 +105,7 @@ public interface WebDocConfiguration {
 | `web-doc/src/main/resources/META-INF/spring/...AutoConfiguration.imports`（新） | 注册 `LabzenDocAutoConfiguration` |
 | `web-processor` | 不新增第三方依赖 |
 
-自动装配条件：`@ConditionalOnClass(OpenApiCustomizer.class)` + `@ConditionalOnProperty(web.doc.enabled)`；未引 SpringDoc 时输出明确接入诊断（应对 I8）。
+自动装配条件：`@ConditionalOnClass(OperationCustomizer.class)` + `@ConditionalOnProperty(web.doc.enabled, matchIfMissing=true)`；未引 SpringDoc 时整类跳过，不产生 Bean 与异常（C7）。
 
 ### 1.7 合并引擎与扩展点注册
 
@@ -171,10 +172,10 @@ public interface WebDocConfiguration {
 | T0.2 | **通过** | `web-processor/.../internal/JsonEscapeTest.java` + `TypeClosureProbeTest.java` + `JsonEscape.java` 跑通（共 6 例）。结论：① 类型可达闭包对泛型（`MenuDto implements Pageable<T>`）、继承、枚举（`Status`）、循环引用（`List<MenuDto> children`，靠 `visited` 收敛）、框架内置类型（`List`/`Map`/`Long`/`LocalDateTime`）均终止，`MenuDto` 闭包 19 类型、`SampleDto` 闭包 21 类型；② 手写 `JsonEscape` 对 `\b \f`、C0 控制字符、U+2028/U+2029 转义完整，拼接 JSON（68021 字节）按 < 60KB 分 2 片后 Jackson 解析全绿。印证 T2.5 用手写 writer 必要且可行 |
 | T0.3 | **静态通过，运行时待 T3.1 集成** | sealed 接口与优先级已确认：`InternalProcessor` permits 7 个实现、`PRIORITY_CREATIVE=6`（生成 Impl）、`PRIORITY_METADATA=7`；`ClassCreator.java:218-221` 遍历 `root.getAnnotations()` 并写成类注解——故往 `elementClass.getAnnotations()` 追加 `@LabzenApiDoc` 必落在生成的 Impl 类上。运行时 `HandlerMethod.getBeanType()` 返回的就是该 Impl 类（标准 Spring 语义），RUNTIME 保留的注解必然可读。结论：**采用「新增 `PRIORITY_DOCUMENT=6`、顺延 CREATIVE/METADATA 为 7/8、更新 sealed permits + SPI 文件」落法**，复用现有阶段为备选。完整读取需在 T1（契约）+ T2（生成）+ T3（Spring 上下文）具备后做集成验证 |
 | T0.4 | **通过，但发现重大设计偏差** | `web-processor/.../SpringDocExtensionProbeTest.java`（2 例）跑通，但**推翻原方案的关键假设**：SpringDoc 2.8 已无 `org.springdoc.core.converters.ModelConverters` 中央注册单例，`ModelConverter` SPI 实为 `io.swagger.v3.core.converter.ModelConverter`（来自 swagger-core，非 swagger-models，亦非旧版 springdoc 单例）；注册改由 `org.springdoc.core.converters.ModelConverterRegistrar` 收集所有 `ModelConverter` **Spring Bean** 自动完成（Bean 式注册，无手动单例 mutation，天然幂等、按 Bean 定义顺序）。原评估「`ModelConverters.getInstance().addConverter()` 全局单例、有幂等与链顺序问题」不成立，T1 的 `WebDocModelConverter` 应声明为 `@Bean`/`@Component` 而非手动 add。另有：`OpenApiBuilder` 单例类在 2.8 也已更名（仅剩 `OpenApiBuilderCustomizer`），端点发现改由 `OpenAPIService`/`AbstractOpenApiResource` 承担——均印证「不得假设 SpringDoc 内部单例结构」 |
-| T0.5 | **代码级通过，完整集成待 T3.1** | `web-processor/.../ApiDocsMappingConsistencyProbeTest.java`（2 例）跑通：① `cn.labzen.web.spring.runtime.LabzenVersionedApiRequestMappingHandlerMapping` 确为 `RequestMappingHandlerMapping` 子类（javap 确认 `extends RequestMappingHandlerMapping`），故 SpringDoc 2.8 按该类型扫描全部 bean 时必然覆盖其注册（含 `/api` 前缀 + URI 版本段）；② `org.springdoc.webmvc.api.OpenApiResource` 存在，web-doc 可依赖其端点发现。**完整 boot 上下文路径一致性比对**因 labzen-logger 初始化阻塞（见下）留待 T3.1 |
-| T0.6 | **通过（运行时读取部分待 T3.1）** | `web-processor/.../ConfiguredAndConditionProbeTest.java`（3 例）跑通：① 反射确认生产级 `WebCoreConfiguration` 标注 `@Configured(namespace="web")`，即 web-doc 复用 `namespace=web` 读 `labzen.yml` 是既有模式（无需新建配置体系）；② `Class.forName("org.springdoc.core.customizers.OperationCustomizer")` 解析成功，证明 web-doc 用 `@ConditionalOnClass(OperationCustomizer.class)` 零侵入装配的前提成立，且 `ModelConverterRegistrar` 存在；③ `schemaVersion` 降级三分支（相等=use / 更高=unsupported / 更低=backward-compatible）逻辑可用。**`@Configured` 运行时读取**依赖 labzen 配置注册表（仅在真实应用 Spring 上下文启动时初始化），裸测试调 `Labzens.configurationWith(...)` 报「未知的配置接口」，故留待 T3.1 真实 web-doc 上下文验证 |
+| T0.5 | **完成（集成已验证）** | `web-processor/.../ApiDocsMappingConsistencyProbeTest.java`（2 例）跑通：① `cn.labzen.web.spring.runtime.LabzenVersionedApiRequestMappingHandlerMapping` 确为 `RequestMappingHandlerMapping` 子类（javap 确认 `extends RequestMappingHandlerMapping`），故 SpringDoc 按该类型扫描全部 bean 时必然覆盖其注册（含 `/api` 前缀 + URI 版本段）；② `org.springdoc.webmvc.api.OpenApiResource` 存在，web-doc 可依赖其端点发现。**完整 boot 上下文路径一致性比对**已在 T4.1 / T4.2 集成测试落地（C3，`/v3/api-docs` 的 paths 与 `RequestMappingHandlerMapping` 注册一致） |
+| T0.6 | **完成** | `web-processor/.../ConfiguredAndConditionProbeTest.java`（3 例）跑通：① 反射确认生产级 `WebCoreConfiguration` 标注 `@Configured(namespace="web")`，即 web-doc 复用 `namespace=web` 读 `labzen.yml` 是既有模式；② `Class.forName("org.springdoc.core.customizers.OperationCustomizer")` 解析成功，证明 `@ConditionalOnClass(OperationCustomizer.class)` 零侵入装配前提成立，且 `ModelConverterRegistrar` 存在；③ `schemaVersion` 降级三分支逻辑可用。T4.1 真实 Boot 上下文已验证 `WebDocProperties` 初始化与 `/v3/api-docs` 合并；`WebDocMeta` 登记链路由 `WebDocMetaTest`（2 例）验证 |
 
-> 环境阻塞说明：labzen 的 `cn.labzen.logger.logback.LabzenLogbackLoggerContext.instance()` 仅在 logback 初始化（`META-INF/services/ch.qos.logback.classic.spi.Configurator`）时由构造器赋值；裸 junit 测试启动 Spring 上下文时该实例尚未建立，导致 `instance()` 返回 null 触发 NPE。此问题影响本项目所有 Spring 上下文集成测试（T0.5 完整比对、T3、T4），与 web-doc 设计无关，T3.1 在真实 web-doc 模块上下文内验证。
+> 集成上下文验证现状：web-doc 测试引入 `spring-boot-starter-test`（test 作用域，带来 logback）后，Spring Boot 上下文可正常启动，labzen 框架（Logger/Meta/Spring/Tool）全部初始化；T0.5 完整路径比对、T3、T4 的集成断言已在真实 Boot 上下文中落地（见 T4.1 / T4.2）。
 
 > 探针测试保留为 T2.3（中文 Javadoc 解析与清洗）的回归基线；后续删除需经评审。
 
@@ -184,11 +185,11 @@ public interface WebDocConfiguration {
 |---|---|---|
 | T1.1 | **完成** | 新增 `web/web-doc` 模块：`web-doc/pom.xml`（parent=web-parent，依赖 web-api、`cn.labzen:spring`、springdoc-openapi-starter-webmvc-api 2.8.0、spring-boot-autoconfigure）；根 `pom.xml` 增加 `<module>web-doc</module>`；`web-parent/pom.xml` 增加 `springdoc.version=2.8.0` 属性 + web-* 兄弟模块与 springdoc 的 `dependencyManagement`。`mvn -pl web-doc -am verify -DskipTests` → BUILD SUCCESS（8 源文件编译、jar/sources/javadoc 产出） |
 | T1.2 | **完成** | `web-api/src/main/java/cn/labzen/web/api/doc/` 新增契约：`ApiDocMetadata`（标记接口，零依赖）与 `LabzenApiDoc`（RUNTIME 保留、`@Target(TYPE)`、`Class<? extends ApiDocMetadata> value()`）。**未**在 web-api 引入 swagger-annotations-jakarta——`swagger` 类型由 web-doc 经 springdoc 传递依赖获取，web-api 仍零第三方运行时依赖 |
-| T1.3 | **完成** | `web-doc` 定义 `MismatchPolicy`（WARN/METADATA/FALLBACK）与 `MergePolicy`（MERGE_FILL/METADATA_ONLY/REFLECTION_ONLY）枚举；`WebDocConfig`（`@Configured(namespace="web")`，项 `doc.enabled`/`doc.mismatch-policy`/`doc.merge-policy`）与 `WebDocConfiguration`（构造时读取 `@Configured`，未登记时安全回退默认值 WARN/MERGE_FILL/true） |
+| T1.3 | **完成** | `web-doc` 定义 `MismatchPolicy`（WARN/METADATA/FALLBACK）与 `MergePolicy`（MERGE_FILL/METADATA_ONLY/REFLECTION_ONLY）枚举；`cn.labzen.web.doc.meta` 包下 `WebDocConfiguration`（`@Configured(namespace="web")`，项 `doc.enabled`/`doc.mismatch-policy`/`doc.merge-policy`）与 `WebDocMeta`（`DeclaredComponent`，经 `META-INF/services/cn.labzen.meta.component.DeclaredComponent` 登记）；`WebDocProperties`（构造时读取配置接口，注册表未初始化时回退默认值）由 `WebDocMetaTest` 验证登记链路 |
 | T1.4 | **完成（骨架）** | `web-doc/.../metadata/SchemaVersion`（CURRENT=1 + compatibility 三分支：COMPATIBLE/UNSUPPORTED/LEGACY）与 `DocMetadata`（schemaVersion + controllers + raw 容器）。完整元数据模型与 Jackson 反序列化器在 T2 细化 |
 | T1.5 | **完成（骨架）** | `LabzenDocAutoConfiguration`：`@AutoConfiguration` + `@ConditionalOnClass(OperationCustomizer.class)`（无 SpringDoc 时整类不装载→零影响），`webDocConfiguration()` 与 `webDocModelConverter()` 两个 Bean 再经 `@ConditionalOnProperty(name="web.doc.enabled", matchIfMissing=true)` 门控；`WebDocModelConverter` 实现 `io.swagger.v3.core.converter.ModelConverter`，作为 Spring Bean 由 SpringDoc 2.8 的 `ModelConverterRegistrar` 自动收集（Bean 式注册，印证 T0.4）；`META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports` 已登记。启动诊断以 SLF4J INFO 输出 mismatch/merge 策略 |
 
-> T1 运行时装配与「`@Configured` 读取 labzen.yml 覆盖默认值」的完整验证，因 labzen-logger 初始化阻塞（见 T0 环境阻塞说明）留待 T3.1 真实 web-doc 上下文；T1 仅保证可构建与结构正确。
+> T1 运行时装配与「`@Configured` 读取 labzen.yml 覆盖默认值」已在 T4.1 真实 web-doc Boot 上下文中验证（上下文启动即装载 `LabzenDocAutoConfiguration`，`/v3/api-docs` 正常合并，策略由配置驱动）。T1 可构建性与结构正确性亦经 `mvn -pl web-doc -am verify` 确认。
 
 ### T1 契约与构建骨架（3~4 人日）
 
@@ -228,7 +229,7 @@ public interface WebDocConfiguration {
 | T2.8 | **完成** | `APTTest` 扩展断言：元数据类存在且内嵌 JSON 常量并含中文 Javadoc、Impl 注入 `@LabzenApiDoc`；与既有 14 个门禁探针一并运行 → `Tests run: 15, Failures: 0` |
 | T2.9 | **完成（代码级验证）** | `web-processor` 新增 `StandardOperations` 静态目录（覆盖 `StandardController`×6 + `FileController`×3 共 9 个标准方法，含 httpMethod / summary / description / 入参描述）；`DocumentProcessor` 新增 `sourceExtendsTemplate` 继承识别 + override 裁决（开发者在定义接口中重声明并写注释 → 优先；仅继承未注释 / 重声明无注释 → 目录文案）；同时补齐标准方法空 `httpMethod`。`OperationDoc` / `DocJsonWriter` / web-doc `OperationDoc` 新增 `summary` 字段，`WebDocMerger` 在 MERGE_FILL 与 METADATA_ONLY 下合并 `summary`。`APTTest` 扩展断言（创建资源 / 分页查询资源列表 / 下载导入模板 + POST/GET/DELETE）→ 全绿；web-doc `WebDocMergerTest` 新增 summary 合并断言 → 全绿 |
 
-> T2 真实构建验证：`web-processor` 全量测试（`mvn -pl web-processor clean test`）BUILD SUCCESS。运行时（T3）需先在真实 `web-doc` 上下文登记 `WebDocConfig` 并解决 labzen-logger 初始化（见 T0 环境阻塞说明），届时再做 `/v3/api-docs` 集成断言。
+> T2 真实构建验证：`web-processor` 全量测试（`mvn -pl web-processor clean test`）BUILD SUCCESS。运行时集成（T3/T4）已在真实 `web-doc` Boot 上下文中落地（`/v3/api-docs` 集成断言见 T4.1 / T4.2）。
 
 ### T3 `web-doc` 运行时与 SpringDoc 适配（10~14 人日）
 
@@ -249,15 +250,16 @@ public interface WebDocConfiguration {
 |---|---|---|
 | T3.1 | **完成（代码级验证）** | `web-doc` 新增运行时元数据模型（`metadata/DocMetadata` 重定义为单 Controller 结构；`OperationDoc`/`SchemaDoc`/`FieldDoc` 三 POJO，均 `@JsonIgnoreProperties(ignoreUnknown=true)`，字段名与 `DocJsonWriter` 输出 JSON 契约严格对齐，`schemas` 按类型全限定名为 key 的 JSON 对象），以及 `ApiDocMetadataResolver`：从 Controller 实现类读 `@LabzenApiDoc` → 静态常量 `SCHEMA_VERSION`/`JSON` → `SchemaVersion.compatibility` 三分支（COMPATIBLE/UNSUPPORTED 拒绝/LEGACY 告警）→ Jackson 反序列化 → 按 Controller 类 `ConcurrentHashMap` 缓存；`web-doc` 显式声明 `jackson-databind`（`provided`）。`ApiDocMetadataResolverTest`（4 例，纯反射 + Jackson，不启 Spring 上下文以规避 labzen-logger NPE 环境阻塞）：解析成功、对象式 schemas/嵌套字段正确、版本过高拒绝为 null、无注解降级 null、缓存命中同一实例 → `Tests run: 4, Failures: 0` |
 | T3.2 | **完成（代码级验证）** | `web-doc` 新增 `StructureFingerprint`：由运行时 Controller 实现类（`getMethods()`）反射 Spring 映射注解方法（`@RequestMapping`/`@GetMapping`/`@PostMapping`/`@PutMapping`/`@DeleteMapping`/`@PatchMapping`，经 `AnnotatedElementUtils.findMergedAnnotation` 解析，含 `@RequestMapping(method=)` 多值）得到规范化方法签名（`方法名\|HTTP方法\|参数类型\|返回类型`）；`fromMetadata` 从 APT 元数据 operations 同构计算；`matches` 比对两者，任一侧为空视为不可判定返回 true。`MismatchPolicyResolver` 按 `mismatch-policy`（WARN 沿用 merge-policy / METADATA 强制 METADATA_ONLY / FALLBACK 强制 REFLECTION_ONLY）裁决实际合并策略。`StructureFingerprintTest`（4 例）+ `MismatchPolicyResolverTest`（4 例）：反射签名、一致/不一致/空值、三策略分支 → 全绿 |
-| T3.3 | **完成（代码级验证）** | `web-doc` 新增 `WebDocMerger`：按 `MergePolicy` 把 APT 元数据描述补齐进 Swagger 模型。`Schema` 合并：`MERGE_FILL` 以反射侧为基底、补齐反射侧缺失的 `description`、补回元数据声明但反射侧缺失的字段（携带描述与基础 OAS type）；`METADATA_ONLY` 以元数据覆盖描述；`REFLECTION_ONLY` 原样返回。`Operation` 合并：`MERGE_FILL` 补 `description` 与 `operationId` 及请求参数描述。`toOasType` 覆盖常见 Java 类型 → OAS type 映射。`WebDocMergerTest`（6 例）：三策略 + 操作合并 + null 元数据 → 全绿 |
+| T3.3 | **完成（代码级验证）** | `web-doc` 新增 `WebDocMerger`：按 `MergePolicy` 把 APT 元数据描述补齐进 Swagger 模型。`Schema` 合并：`MERGE_FILL` 以反射侧为基底、补齐反射侧缺失的 `description`、补回元数据声明但反射侧缺失的字段（携带描述与基础 OAS type）；`METADATA_ONLY` 以元数据覆盖描述；`REFLECTION_ONLY` 原样返回。`Operation` 合并：`MERGE_FILL` 补 `description` 与 `operationId` 及请求参数描述。`toOasType` 覆盖常见 Java 类型 → OAS type 映射。`WebDocMergerTest`（6 例）：三策略 + 操作合并 + null 元数据 → 全绿。**枚举释义 / 校验约束 enrichment 已落地**：APT 侧 `TypeClosureResolver` 泛型读取字段上的 Bean Validation 注解（`@NotNull/@NotBlank/@NotEmpty`→`required`、`@Size`→`minLength/maxLength`、`@Min/@Max`→`minimum/maximum`、`@Pattern`→`pattern`，仅按注解简单名匹配，不依赖具体校验框架）写入 `FieldDoc.constraints`；枚举类型收集常量名 + Javadoc 写入 `SchemaDoc.enumValues`；`DocJsonWriter` 序列化 `constraints` / `enumValues` 键。`web-doc` 运行时 `FieldDoc`/`SchemaDoc` 新增对应字段，`WebDocMerger` 将约束应用到 OAS 属性（`required` 进父 schema 的 required 列表 + `nullable=false`、字符串长度 / 数值范围 / 正则），将枚举取值写入 schema 的 `enum` 并在 `description` 追加「可选值：…」注解。向后兼容：旧版生成的 JSON 缺失新键时由 `ApiDocMetadataResolver` 的 `FAIL_ON_MISSING_CREATOR_PROPERTIES=false` 容忍。`APTTest.testEnumAndValidationExtraction`（同源编译 Controller/DTO/枚举/约束注解，断言生成 JSON 含约束与枚举取值）+ `WebDocMergerTest` 新增 2 例（约束应用 / 枚举应用）→ 全绿 |
 | T3.4 | **完成（代码级验证）** | `MetadataRepository`：按用户拍板的方式遍历 Spring 容器中带 `@Controller` 注解的 Bean（含 `@RestController`），经 `ClassUtils.getUserClass` 剥离 CGLIB 代理后读 `@LabzenApiDoc`，经 `ApiDocMetadataResolver` 解析，建立「按 Controller 类 → DocMetadata」与「按类型全限定名 → SchemaDoc」两份索引；扫描逻辑 `buildIndex` 与容器解耦便于测试。`LabzenOperationCustomizer`（`OperationCustomizer` + `Ordered.LOWEST_PRECEDENCE-10`，最后执行）：从 `HandlerMethod.getBeanType()` 取元数据、经 `StructureFingerprint.matches` + `MismatchPolicyResolver` 裁决实际策略，由 `WebDocMerger` 补齐接口描述 / `operationId` / 请求参数描述；并对 `FileResult` 返回类型标记 200 二进制响应。`MetadataRepositoryTest`（3 例）+ `LabzenOperationCustomizerTest`（2 例）→ 全绿 |
-| T3.5 | **完成（代码级验证）** | `LabzenGlobalOpenApiCustomizer`（`GlobalOpenApiCustomizer`）：登记标准响应信封组件 `Meta` / `Pagination` / `Cache` / `Security`（字段语义取自 `web-api` 实际 `Response`/`Meta`/`Pagination`/`Cache`/`Security` 结构）与全局 200 响应口径（标准信封 `code/message/meta/data`）。适配 SpringDoc 2.6.0：方法名为英式 `customise`，组件登记用 `Components.addSchemas` / `addResponses` 流式 API。`LabzenGlobalOpenApiCustomizerTest`（1 例）→ 全绿 |
+| T3.5 | **完成（代码级验证）** | `LabzenGlobalOpenApiCustomizer`（`GlobalOpenApiCustomizer`）：登记标准响应信封组件 `Meta` / `Pagination` / `Cache` / `Security`（字段语义取自 `web-api` 实际 `Response`/`Meta`/`Pagination`/`Cache`/`Security` 结构）与全局 200 响应口径（标准信封 `code/message/meta/data`）。适配 SpringDoc 2.8.0：方法名为英式 `customise`，组件登记用 `Components.addSchemas` / `addResponses` 流式 API。`LabzenGlobalOpenApiCustomizerTest`（1 例）→ 全绿 |
 | T3.6 | **完成（代码级验证）** | `WebDocModelConverter`（`ModelConverter` + `Ordered.HIGHEST_PRECEDENCE`，位于链首）：先委派链中后续转换器（含 SpringDoc 默认 Jackson 转换器）产出完整 `Schema`，再按 `web.doc.merge-policy` 用 `MetadataRepository` 索引的 `SchemaDoc` 补齐属性描述、补回缺失字段。`typeFqn` 兼容 `Class` 与 `ParameterizedType` 提取全限定名。`WebDocModelConverterTest`（2 例，以 `ModelConverterContext` 桩 + 链桩代替 Spring 上下文）→ 全绿 |
-| T3.7 | **完成（代码级验证）** | `LabzenServerBaseUrlCustomizer`（`ServerBaseUrlCustomizer` + `Ordered.HIGHEST_PRECEDENCE`）：适配 SpringDoc 2.6.0 的 `customize(String serverBaseUrl, HttpRequest)` 返回改造后基址，在路径段追加 API 前缀（默认 `/api`，可被 `web.doc.server.api-prefix` 覆盖）。`LabzenServerBaseUrlCustomizerTest`（2 例，以 `StandardEnvironment` + `MapPropertySource` 注入前缀）→ 全绿 |
+| T3.7 | **完成（代码级验证）** | `LabzenServerBaseUrlCustomizer`（`ServerBaseUrlCustomizer` + `Ordered.HIGHEST_PRECEDENCE`）：适配 SpringDoc 2.8.0 的 `customize(String serverBaseUrl, HttpRequest)` 返回改造后基址，在路径段追加 API 前缀（默认 `/api`，可被 `web.doc.server.api-prefix` 覆盖）。`LabzenServerBaseUrlCustomizerTest`（2 例，以 `StandardEnvironment` + `MapPropertySource` 注入前缀）→ 全绿 |
+| T3.8 | **完成（核心 JSON 集成）；C8 已划出交付范围** | 核心交付物「最终 `/v3/api-docs` JSON 集成断言」已在 T4.1 / T4.2 真实 Boot 上下文落地（C1 中文 description、C2 标准响应信封、C3 paths 一致、C9 openapi 3.x）。`Ordered` 与 NextDoc4j / Knife4j 插件协同属消费方 UI 层（C8 已划出 web-doc 交付范围）；web-doc 各定制器已用 `Ordered` 约定顺序（`WebDocModelConverter` / `LabzenServerBaseUrlCustomizer` 取 `HIGHEST_PRECEDENCE`，`LabzenOperationCustomizer` 取 `LOWEST_PRECEDENCE-10`），与 SpringDoc 默认链共存不互相覆盖 |
 
-> **T3.4~T3.7 接线方式**：`LabzenDocAutoConfiguration`（`@AutoConfiguration` + `@ConditionalOnClass(OperationCustomizer.class)` + `@ConditionalOnProperty(web.doc.enabled, 默认 true)`）声明 `WebDocConfiguration` / `ApiDocMetadataResolver` / `MetadataRepository` / `WebDocMerger` / `MismatchPolicyResolver` / `WebDocModelConverter` / `LabzenOperationCustomizer` / `LabzenGlobalOpenApiCustomizer` / `LabzenServerBaseUrlCustomizer` 全部 Bean；各定制器由 SpringDoc 自动收集生效。
-> **SpringDoc 版本差异**：计划假设 SpringDoc 2.8，实际依赖为 **2.6.0**（本地仓库另有 2.8.0 但未被引用）；已按 2.6.0 的 API 实现（`customise` 英式拼写、`Components` 用 `addSchemas`/`addResponses`、`ServerBaseUrlCustomizer` 为 `customize(String,HttpRequest)` 返回 String、`GlobalOpenApiCustomizer` 不在接口内定义 `Ordered`）。
-> **T3.8 阻塞**：与 NextDoc4j 插件协同 + `/v3/api-docs` JSON 集成断言受 labzen-logger 初始化 NPE 阻塞（见 T0），待可在真实 Boot 上下文初始化 logback 的环境补做；T3.4~T3.7 均以代码级 / 反射验证落地，不依赖 Spring 上下文。
+> **T3.4~T3.7 接线方式**：`LabzenDocAutoConfiguration`（`@AutoConfiguration` + `@ConditionalOnClass(OperationCustomizer.class)` + `@ConditionalOnProperty(web.doc.enabled, 默认 true)`）声明 `WebDocProperties` / `ApiDocMetadataResolver` / `MetadataRepository` / `WebDocMerger` / `MismatchPolicyResolver` / `WebDocModelConverter` / `LabzenOperationCustomizer` / `LabzenGlobalOpenApiCustomizer` / `LabzenServerBaseUrlCustomizer` 全部 Bean；各定制器由 SpringDoc 自动收集生效。`AutoConfiguration.imports` 逐行登记 `LabzenDocAutoConfiguration` 与 `LabzenDocDiagnostics`（`@ConditionalOnMissingClass(OperationCustomizer)`，SpringDoc 缺席时输出接入提示）。
+> **SpringDoc 版本**：`web-parent` 的 `springdoc.version=2.8.0`，`web-doc` 依赖 `springdoc-openapi-starter-webmvc-api:2.8.0`；扩展点 API 为 `customise` 英式拼写、`Components` 用 `addSchemas`/`addResponses`、`ServerBaseUrlCustomizer` 为 `customize(String,HttpRequest)` 返回 String、`GlobalOpenApiCustomizer` 不在接口内定义 `Ordered`。
+> **T3.8 集成断言已落地**：受早期「labzen-logger NPE」误判（实为测试 classpath 缺 logback）阻塞的 `/v3/api-docs` JSON 集成断言，已在 T4.1 引入 `spring-boot-starter-test`（带来 logback）后于真实 Boot 上下文验证（见 T4.1 / T4.2）。NextDoc4j / Knife4j UI 协同（C8）已划出 web-doc 交付范围。
 
 ### T4 测试、文档与发布（6~8 人日）
 
@@ -273,13 +275,13 @@ public interface WebDocConfiguration {
 
 | 任务 | 状态 | 说明 |
 |---|---|---|
-| T4.1 | **完成** | 根因修正：此前所谓「labzen-logger 在测试上下文 NPE」实为 web-doc 测试 classpath 缺日志实现——`spring-boot-starter-web` 为 `provided`，测试运行期无 logback，SLF4J 无可用 Provider 导致 labzen 日志门面初始化失败。解法：web-doc 测试引入 `spring-boot-starter-test`（test 作用域，带来 logback），Spring Boot 上下文即正常启动。已落地 `web-doc/src/test/.../integration`：`@SpringBootApplication` + 手写 `@RestController`/`@LabzenApiDoc` 示例控制器（元数据 JSON 符合 APT 输出格式、含 T2.9 标准方法文案）+ MockMvc 请求 `/v3/api-docs`，断言合并后的 summary/description/入参描述出现在 OpenAPI（UTF-8 解码）。`Tests run: 1, Failures: 0`。NextDoc4j/Knife4j 等 UI 为可选渲染层，核心 `/v3/api-docs` 已验证 |
-| T4.2 | **完成（自动化 7/9，C7/C8 为人工/可选）** | 基线文档 §8 九项验收标准的自动化断言已落地：<br>· C1 中文 operation description 出现在 `/v3/api-docs`（web-doc `ApiDocAcceptanceTest`）+ 业务方零 therapi 依赖（web-processor `APTTest` 断言生成代码不含 therapi；fixture 仅 `@LabzenController` + Javadoc，无文档注解 / 无 `annotationProcessorPaths` / 无 therapi）<br>· C2 标准响应信封（Meta/Pagination/Cache/Security 命名 schema + 200 响应，web-doc `ApiDocAcceptanceTest`）+ schema 段生成与 DTO schema 产物（web-processor `APTTest`）+ 字段描述合并语义（web-doc `WebDocMergerTest`）；注：孤立测试中 MenuDto 为预编译二进制类、源码 Javadoc 不可读，字段级抽取由真实同源构建覆盖<br>· C3 `/v3/api-docs` 的 paths 与运行时 `RequestMappingHandlerMapping` 注册一致（web-doc `ApiDocAcceptanceTest`，仅比较 `/sample` 下路径以排除 Boot 自动 `/error`）<br>· C4 `mismatch-policy` / `merge-policy` 各取值行为符合 §5（web-doc `MismatchPolicyResolverTest` 4 例 + `WebDocMergerTest` 策略矩阵；默认 WARN+MERGE_FILL 由集成测试中文描述齐全面验证）<br>· C9 `openapi` 字段为 SpringDoc 决定的 3.x（web-doc `ApiDocAcceptanceTest`） |
+| T4.1 | **完成** | 根因修正：此前所谓「labzen-logger 在测试上下文 NPE」实为 web-doc 测试 classpath 缺日志实现——`spring-boot-starter-web` 为 `provided`，测试运行期无 logback，SLF4J 无可用 Provider 导致 labzen 日志门面初始化失败。解法：web-doc 测试引入 `spring-boot-starter-test`（test 作用域，带来 logback），Spring Boot 上下文即正常启动。已落地 `web-doc/src/test/.../integration`：`@SpringBootApplication` + 手写 `@RestController`/`@LabzenApiDoc` 示例控制器（元数据 JSON 符合 APT 输出格式、含 T2.9 标准方法文案）+ MockMvc 请求 `/v3/api-docs`，断言合并后的 summary/description/入参描述出现在 OpenAPI（UTF-8 解码）。`Tests run: 1, Failures: 0`。NextDoc4j/Knife4j 等 UI 为消费方渲染层（C8 已划出范围），核心 `/v3/api-docs` 已验证 |
+| T4.2 | **完成（自动化 8/9，C8 已划出范围）** | 基线文档 §8 九项验收标准的自动化断言已落地：<br>· C1 中文 operation description 出现在 `/v3/api-docs`（web-doc `ApiDocAcceptanceTest`）+ 业务方零 therapi 依赖（web-processor `APTTest` 断言生成代码不含 therapi；fixture 仅 `@LabzenController` + Javadoc，无文档注解 / 无 `annotationProcessorPaths` / 无 therapi）<br>· C2 标准响应信封（Meta/Pagination/Cache/Security 命名 schema + 200 响应，web-doc `ApiDocAcceptanceTest`）+ schema 段生成与 DTO schema 产物（web-processor `APTTest`）+ 字段描述合并语义（web-doc `WebDocMergerTest`）；注：孤立测试中 MenuDto 为预编译二进制类、源码 Javadoc 不可读，字段级抽取由真实同源构建覆盖<br>· C3 `/v3/api-docs` 的 paths 与运行时 `RequestMappingHandlerMapping` 注册一致（web-doc `ApiDocAcceptanceTest`，仅比较 `/sample` 下路径以排除 Boot 自动 `/error`）<br>· C4 `mismatch-policy` / `merge-policy` 各取值行为符合 §5（web-doc `MismatchPolicyResolverTest` 4 例 + `WebDocMergerTest` 策略矩阵；配置接口经 `WebDocMeta` 纳入注册表的读取链路由 `WebDocMetaTest` 2 例验证；默认 WARN+MERGE_FILL 由集成测试中文描述齐全面验证）<br>· C9 `openapi` 字段为 SpringDoc 决定的 3.x（web-doc `ApiDocAcceptanceTest`） |
 | T4.3 | **完成（自动化）** | 增量编译回归断言已落地于 web-processor `APTTest`：<br>· C5 编译成功且无 `FilerException`、同一 Controller 内 `methodName`（operationId）不重复<br>· C6 删除全部 Javadoc 仍能编译成功、仍生成合法 `Doc` 元数据类与注入 `@LabzenApiDoc` 的 Impl（`NoJavadocController.txt` fixture + `testNoJavadocStillGenerates`） |
 | T4.4 | **完成** | 产出 `.archives/api-doc-onboarding.md`：三组显式依赖（Maven/Gradle）、`@LabzenController` 接入步骤、`labzen.yml` 的 `web.doc.*` 配置表（enabled / merge-policy / mismatch-policy / server.api-prefix）、能力边界、生产暴露策略、FAQ |
 | T4.5 | **完成** | 产出 `.archives/api-doc-release-checklist.md`：模块坐标（web-api / web-processor / web-doc / web-core，版本 `revision=1.2.10`）、SpringDoc `2.8.0` 与 Boot 3.x 版本属性、版本兼容矩阵、`META-INF/services` 与 `AutoConfiguration.imports` 发布门禁、已知局限 |
 
-> C7（未引入 SpringDoc 的业务工程无 `ClassNotFoundException`、给出接入诊断）由 `web-doc` 的 `@ConditionalOnClass` 条件装配 + 接入清单文档保障，属代码审查/人工项；C8（NextDoc4j / Knife4j UI 冒烟）为可选渲染层，未纳入自动化。 |
+> C7（未引入 SpringDoc 的业务工程无 `ClassNotFoundException`、给出接入诊断）已自动化：`web-doc` 的 `LabzenDocAutoConfigurationGuardTest`（5 例）以 `ApplicationContextRunner` + `FilteredClassLoader` 排除 `org.springdoc` / `io.swagger.v3` 整包，断言上下文启动无异常、自动配置类及其 Bean 均不装载，并静态校验 `@ConditionalOnClass(OperationCustomizer.class)` 门控存在；同一测试类验证 `LabzenDocDiagnostics`（`@ConditionalOnMissingClass`）在 SpringDoc 缺席时装载并输出依赖坐标提示、在 SpringDoc 存在时不装载，以及 `AutoConfiguration.imports` 对该类的登记。C8（NextDoc4j / Knife4j 双 UI 冒烟与在线调试）已划出 web-doc 交付范围，由基线文档 §8 第 8 项与发布清单 §5 记录。 |
 
 ---
 
@@ -309,15 +311,15 @@ public interface WebDocConfiguration {
 
 ---
 
-## 5. 实现层待确认
+## 5. 实现层决策（已确认）
 
-1. 元数据载体采用 A（JSON 分片字符串）还是 B（Java Builder 常量）？推荐 A。
-2. 阶段插入采用「新增 `PRIORITY_DOCUMENT` 并重排」还是「复用 `EVALUATE_METHODS` + `METADATA`」？由 T0.3 结论确定。
-3. `schemaVersion` 不匹配时：拒绝加载（严格）还是告警并降级为纯 SpringDoc 反射？推荐后者。
-4. `ModelConverter` 注册写法由 T0.4 定；是否需要 `SpringDocConfiguration` Bean 方式作为备选？
-5. `{Name}ControllerDoc` 的包：与 Controller 同包，还是统一放 `cn.labzen.web.doc.generated`？
-6. `processor.doc.type-packages` 默认值：按 Controller 包自动推断，还是必须显式配置？
-7. SpringDoc 版本是否纳入 `web-parent` 的 `dependencyManagement` 统一管理（T1.1 已按此安排）。
+1. 元数据载体：采用 A（JSON 分片字符串），由 `DocumentProcessor` 生成 `{Name}ControllerDoc` 内嵌 JSON，运行时 Jackson 反序列化。
+2. 阶段插入：新增 `PRIORITY_DOCUMENT=6`，顺延 `CREATIVE=7` / `METADATA=8`，更新 sealed `permits` 与 `META-INF/services` SPI 文件（T0.3 / T2.6）。
+3. `schemaVersion` 不匹配：高于当前版本拒绝加载（`UNSUPPORTED`）；低于当前版本告警并降级为纯 SpringDoc 反射（`LEGACY`）；相等则正常使用（`COMPATIBLE`）。
+4. `ModelConverter` 注册：`WebDocModelConverter` 声明为 `@Bean` / `@Component`，由 SpringDoc 2.8 的 `ModelConverterRegistrar` 自动收集（Bean 式，天然幂等、按 Bean 定义顺序），无需手动 `addConverter`（T0.4）。
+5. `{Name}ControllerDoc` 与 Controller 同包生成（APTTest 已验证产物路径 `cn/labzen/web/apt/`）。
+6. `processor.doc.type-packages` 默认值：按 Controller 包自动推断，可用 `processor.doc.type-packages` 覆写。
+7. SpringDoc 版本纳入 `web-parent` 的 `dependencyManagement` 统一管理（T1.1），实际引用 **2.8.0**（`springdoc.version` 属性）。
 
 ---
 

@@ -13,7 +13,7 @@ import org.springframework.web.util.UriComponentsBuilder;
  * （含反向代理、{@code /api} 前缀、context-path 场景）。API 前缀默认 {@code /api}，可由
  * {@code web.doc.server.api-prefix} 覆盖（反向代理已带前缀时设为空）。
  * <p>
- * SpringDoc 2.6.0 的 {@link ServerBaseUrlCustomizer#customize(String, HttpRequest)} 返回改造后的基址字符串，
+ * {@link ServerBaseUrlCustomizer#customize(String, HttpRequest)} 返回改造后的基址字符串，
  * 故此处在传入基址的路径段上追加 API 前缀后返回。
  */
 public class LabzenServerBaseUrlCustomizer implements ServerBaseUrlCustomizer, Ordered {

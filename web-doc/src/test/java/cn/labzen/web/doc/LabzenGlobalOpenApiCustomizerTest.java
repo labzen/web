@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * T3.5 代码级验证：{@link LabzenGlobalOpenApiCustomizer} 登记标准响应信封组件与 200 口径（SpringDoc 2.6.0 英式 customise）。
+ * T3.5 代码级验证：{@link LabzenGlobalOpenApiCustomizer} 登记标准响应信封组件与 200 口径（英式 customise 方法名）。
  */
 class LabzenGlobalOpenApiCustomizerTest {
 

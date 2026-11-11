@@ -6,11 +6,11 @@
 
 | 模块 | groupId:artifactId | 版本 |
 |---|---|---|
-| 注解与控制器模板 | `cn.labzen.web:web-api` | 1.2.10 |
-| 注解处理器（APT） | `cn.labzen.web:web-processor` | 1.2.10 |
-| 运行时文档合并 | `cn.labzen.web:web-doc` | 1.2.10 |
-| 基础装配 | `cn.labzen.web:web-core` | 1.2.10 |
-| 父 POM | `cn.labzen.web:web-parent` | 1.2.10 |
+| 注解与控制器模板 | `cn.labzen:web-api` | 1.2.10 |
+| 注解处理器（APT） | `cn.labzen:web-processor` | 1.2.10 |
+| 运行时文档合并 | `cn.labzen:web-doc` | 1.2.10 |
+| 基础装配 | `cn.labzen:web-core` | 1.2.10 |
+| 父 POM | `cn.labzen:web-parent` | 1.2.10 |
 
 > 版本由根 POM 属性 `revision` 统一（当前 `1.2.10`）。
 
@@ -35,17 +35,22 @@
 
 - [ ] `web-processor` 产物含 `META-INF/services/javax.annotation.processing.Processor`（处理器注册）。
 - [ ] `web-doc` 产物含 `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`，
-      且登记 `cn.labzen.web.doc.LabzenDocAutoConfiguration`。
+      且登记 `cn.labzen.web.doc.LabzenDocAutoConfiguration` 与 `cn.labzen.web.doc.LabzenDocDiagnostics`。
+- [ ] `web-doc` 产物含 `META-INF/services/cn.labzen.meta.component.DeclaredComponent`，
+      且登记 `cn.labzen.web.doc.meta.WebDocMeta`。
 - [ ] 三者（web-api / web-processor / web-doc）版本号一致（同 `revision`）。
-- [ ] 运行 `mvn -pl web-processor,web-doc test` 全绿（web-processor 15 例 / web-doc 29 例）。
+- [ ] 运行 `mvn -pl web-processor,web-doc test` 全绿（web-processor 17 例 / web-doc 40 例）。
 - [ ] `springdoc.version`（2.8.0）与目标 Spring Boot 兼容（SpringDoc 2.8 ↔ Boot 3.3+）。
 - [ ] 发布到仓库后，业务方按「接入指南」样例可零配置跑通 `/v3/api-docs`。
 - [ ] 变更元数据 JSON 契约（新增字段）时，同步维护 `ApiDocMetadataResolver` 的
       `@JsonIgnoreProperties(ignoreUnknown=true)` 与 `SCHEMA_VERSION` 策略。
 
-## 5. 后续待办（已知局限）
+## 5. 范围界定与已知局限
 
-- T3.3 字段级枚举释义、校验 / 约束补全尚未落地。
-- T4.1 ~ T4.3 集成测试（Boot + MockMvc + UI 渲染）受 labzen-logger 在测试上下文初始化时 NPE 阻塞，
-  需在可正常启动 Boot 上下文的环境补齐；当前 web-doc / web-processor 的代码级测试（纯反射 + Jackson、不启 Spring 上下文）
-  已覆盖核心逻辑。
+- C8（NextDoc4j / Knife4j 双 UI 冒烟与在线调试）已明确划出 web-doc 本次交付范围；UI 由消费方选型决定，
+  web-doc 的交付契约为 `/v3/api-docs`，由 `IntegrationSmokeTest` / `ApiDocAcceptanceTest` 的
+  Boot + MockMvc 集成断言覆盖。
+- 字段级 Javadoc 抽取依赖同源构建：孤立测试中 DTO 为预编译二进制类，源码 Javadoc 不可读，
+  该场景由真实同源构建覆盖。
+- `web.doc.merge-policy` / `web.doc.mismatch-policy` 由 `WebDocMeta` 声明的包路径纳入 labzen
+  配置注册表；注册表未初始化时 `WebDocProperties` 回退默认值 `MERGE_FILL` / `WARN`。

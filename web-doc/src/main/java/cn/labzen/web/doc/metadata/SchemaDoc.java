@@ -16,6 +16,7 @@ public class SchemaDoc {
   private String type;
   private String description;
   private List<FieldDoc> fields = new ArrayList<>();
+  private List<EnumValueDoc> enumValues = new ArrayList<>();
 
   public SchemaDoc() {
   }
@@ -24,6 +25,13 @@ public class SchemaDoc {
     this.type = type;
     this.description = description;
     this.fields = fields;
+  }
+
+  public SchemaDoc(String type, String description, List<FieldDoc> fields, List<EnumValueDoc> enumValues) {
+    this.type = type;
+    this.description = description;
+    this.fields = fields;
+    this.enumValues = enumValues;
   }
 
   public String getType() {
@@ -48,5 +56,13 @@ public class SchemaDoc {
 
   public void setFields(List<FieldDoc> fields) {
     this.fields = fields;
+  }
+
+  public List<EnumValueDoc> getEnumValues() {
+    return enumValues;
+  }
+
+  public void setEnumValues(List<EnumValueDoc> enumValues) {
+    this.enumValues = enumValues;
   }
 }

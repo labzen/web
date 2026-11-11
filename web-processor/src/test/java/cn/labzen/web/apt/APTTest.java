@@ -202,4 +202,64 @@ public class APTTest {
     Assertions.assertTrue(impl.contains("@LabzenApiDoc(NoJavadocControllerDoc.class)"),
         "C6: 生成的 Impl 仍应注入 @LabzenApiDoc");
   }
+
+  /**
+   * T3.3：枚举取值与字段校验约束抽取。需将 Controller、DTO、枚举、约束注解同源编译，使 APT 能读取源码
+   * Javadoc 与注解；生成的文档 JSON 应携带 enumValues 与 constraints。
+   */
+  @Test
+  public void testEnumAndValidationExtraction() throws IOException {
+    JavaFileObject[] sources = readTextFiles(
+        "cn/labzen/web/apt/service/ValidationAnnotations.txt",
+        "cn/labzen/web/apt/service/StatusEnum.txt",
+        "cn/labzen/web/apt/service/PayloadWithConstraints.txt",
+        "cn/labzen/web/apt/service/EnumValidationController.txt");
+
+    Compilation compilation = javac()
+        .withProcessors(new LabzenWebProcessor())
+        .compile(sources);
+
+    Assertions.assertEquals(Compilation.Status.SUCCESS, compilation.status(),
+        "枚举/约束 fixture 应编译成功");
+
+    Optional<JavaFileObject> docMeta = compilation.generatedFiles().stream()
+        .filter(f -> f.getName().endsWith("EnumValidationControllerDoc.java"))
+        .findFirst();
+    Assertions.assertTrue(docMeta.isPresent(), "应生成 EnumValidationControllerDoc");
+    String metaSrc = docMeta.get().getCharContent(true).toString();
+
+    // 字段约束抽取（泛型读取 Bean Validation 注解，不依赖具体校验框架）。
+    // 注：JSON 作为 Java 字符串常量内嵌，引号被转义为 \"，故断言使用转义形式。
+    Assertions.assertTrue(metaSrc.contains("\\\"required\\\":true"),
+        "name 的 @NotBlank 应抽取为 required=true");
+    Assertions.assertTrue(metaSrc.contains("\\\"minLength\\\":2"),
+        "name 的 @Size(min=2) 应抽取为 minLength=2");
+    Assertions.assertTrue(metaSrc.contains("\\\"maxLength\\\":20"),
+        "name 的 @Size(max=20) 应抽取为 maxLength=20");
+    Assertions.assertTrue(metaSrc.contains("\\\"minimum\\\":0.0"),
+        "age 的 @Min(0) 应抽取为 minimum=0");
+    Assertions.assertTrue(metaSrc.contains("\\\"maximum\\\":150.0"),
+        "age 的 @Max(150) 应抽取为 maximum=150");
+    Assertions.assertTrue(metaSrc.contains("\\\"pattern\\\":\\\"^[A-Z]{3}$\\\""),
+        "code 的 @Pattern 应抽取为 pattern");
+
+    // 枚举取值抽取
+    Assertions.assertTrue(metaSrc.contains("\\\"enumValues\\\":["),
+        "StatusEnum 应生成 enumValues");
+    Assertions.assertTrue(metaSrc.contains("\\\"value\\\":\\\"ENABLED\\\""),
+        "枚举常量 ENABLED 应抽取");
+    Assertions.assertTrue(metaSrc.contains("启用"),
+        "枚举常量 ENABLED 的 Javadoc 应抽取");
+    Assertions.assertTrue(metaSrc.contains("\\\"value\\\":\\\"DISABLED\\\""),
+        "枚举常量 DISABLED 应抽取");
+  }
+
+  private JavaFileObject[] readTextFiles(String... resources) throws IOException {
+    JavaFileObject[] arr = new JavaFileObject[resources.length];
+    for (int i = 0; i < resources.length; i++) {
+      String qn = resources[i].replace(".txt", "").replace('/', '.');
+      arr[i] = readTextFile(resources[i], qn);
+    }
+    return arr;
+  }
 }

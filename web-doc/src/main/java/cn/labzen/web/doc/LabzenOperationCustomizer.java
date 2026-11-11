@@ -31,11 +31,11 @@ public class LabzenOperationCustomizer implements OperationCustomizer, Ordered {
 
   private final MetadataRepository repository;
   private final WebDocMerger merger;
-  private final WebDocConfiguration configuration;
+  private final WebDocProperties configuration;
   private final MismatchPolicyResolver mismatchResolver;
 
   public LabzenOperationCustomizer(MetadataRepository repository, WebDocMerger merger,
-                                  WebDocConfiguration configuration, MismatchPolicyResolver mismatchResolver) {
+                                  WebDocProperties configuration, MismatchPolicyResolver mismatchResolver) {
     this.repository = repository;
     this.merger = merger;
     this.configuration = configuration;

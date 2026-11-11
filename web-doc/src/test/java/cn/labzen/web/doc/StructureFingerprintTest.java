@@ -30,9 +30,9 @@ class StructureFingerprintTest {
     DocMetadata meta = new DocMetadata();
     meta.setOperations(List.of(
         new OperationDoc("list", "", "列表", "GET", "java.lang.String",
-            List.of(new FieldDoc("q", "java.lang.String", "查询"))),
+            List.of(new FieldDoc("q", "java.lang.String", "查询", null))),
         new OperationDoc("create", "", "创建", "POST", "java.lang.Boolean",
-            List.of(new FieldDoc("id", "java.lang.Long", "主键")))));
+            List.of(new FieldDoc("id", "java.lang.Long", "主键", null)))));
     assertTrue(StructureFingerprint.matches(meta, SampleController.class),
         "元数据 operations 与控制器方法签名一致应匹配");
   }
@@ -42,7 +42,7 @@ class StructureFingerprintTest {
     DocMetadata meta = new DocMetadata();
     meta.setOperations(List.of(
         new OperationDoc("list", "", "列表", "GET", "java.lang.String",
-            List.of(new FieldDoc("q", "java.lang.String", "查询"))),
+            List.of(new FieldDoc("q", "java.lang.String", "查询", null))),
         // 控制器没有 remove 方法 → 元数据多出一个 operation → 不一致
         new OperationDoc("remove", "", "删除", "DELETE", "java.lang.Boolean", List.of())));
     assertFalse(StructureFingerprint.matches(meta, SampleController.class),

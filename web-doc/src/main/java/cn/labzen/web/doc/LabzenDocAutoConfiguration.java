@@ -30,8 +30,8 @@ public class LabzenDocAutoConfiguration {
   private static final Logger log = LoggerFactory.getLogger(LabzenDocAutoConfiguration.class);
 
   @Bean
-  public WebDocConfiguration webDocConfiguration() {
-    return new WebDocConfiguration();
+  public WebDocProperties webDocConfiguration() {
+    return new WebDocProperties();
   }
 
   @Bean
@@ -56,7 +56,7 @@ public class LabzenDocAutoConfiguration {
 
   @Bean
   public WebDocModelConverter webDocModelConverter(MetadataRepository repository,
-                                                  WebDocConfiguration configuration, WebDocMerger merger) {
+                                                  WebDocProperties configuration, WebDocMerger merger) {
     log.info("web-doc 已装配：检测到 SpringDoc，mismatch-policy={}, merge-policy={}",
         configuration.getMismatchPolicy(), configuration.getMergePolicy());
     return new WebDocModelConverter(repository, configuration, merger);
@@ -65,7 +65,7 @@ public class LabzenDocAutoConfiguration {
   @Bean
   public LabzenOperationCustomizer labzenOperationCustomizer(MetadataRepository repository,
                                                            WebDocMerger merger,
-                                                           WebDocConfiguration configuration,
+                                                           WebDocProperties configuration,
                                                            MismatchPolicyResolver mismatchResolver) {
     return new LabzenOperationCustomizer(repository, merger, configuration, mismatchResolver);
   }

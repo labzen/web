@@ -13,6 +13,7 @@ public class FieldDoc {
   private String name;
   private String type;
   private String description;
+  private FieldConstraints constraints;
 
   public FieldDoc() {
   }
@@ -21,6 +22,13 @@ public class FieldDoc {
     this.name = name;
     this.type = type;
     this.description = description;
+  }
+
+  public FieldDoc(String name, String type, String description, FieldConstraints constraints) {
+    this.name = name;
+    this.type = type;
+    this.description = description;
+    this.constraints = constraints;
   }
 
   public String getName() {
@@ -45,5 +53,13 @@ public class FieldDoc {
 
   public void setDescription(String description) {
     this.description = description;
+  }
+
+  public FieldConstraints getConstraints() {
+    return constraints;
+  }
+
+  public void setConstraints(FieldConstraints constraints) {
+    this.constraints = constraints;
   }
 }

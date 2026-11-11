@@ -1,0 +1,14 @@
+package cn.labzen.web.apt.service;
+
+import cn.labzen.web.api.annotation.LabzenController;
+import cn.labzen.web.api.controller.StandardController;
+import cn.labzen.web.api.response.result.Result;
+
+import org.springframework.web.bind.annotation.GetMapping;
+
+@LabzenController
+public interface EnumValidationController extends StandardController<PayloadWithConstraints, PayloadWithConstraints, Long> {
+
+  @GetMapping("/status")
+  PayloadWithConstraints current(StatusEnum status);
+}

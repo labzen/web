@@ -29,7 +29,7 @@ class WebDocModelConverterTest {
 
   private static final ApiDocMetadataResolver RESOLVER = new ApiDocMetadataResolver();
   private static final MetadataRepository REPOSITORY = new MetadataRepository(RESOLVER, List.of(DocController.class));
-  private static final WebDocConfiguration CONFIGURATION = new WebDocConfiguration();
+  private static final WebDocProperties CONFIGURATION = new WebDocProperties();
   private static final WebDocMerger MERGER = new WebDocMerger();
   private static final WebDocModelConverter CONVERTER =
       new WebDocModelConverter(REPOSITORY, CONFIGURATION, MERGER);

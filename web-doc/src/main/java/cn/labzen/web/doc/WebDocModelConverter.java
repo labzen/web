@@ -25,10 +25,10 @@ import java.util.Iterator;
 public class WebDocModelConverter implements ModelConverter, Ordered {
 
   private final MetadataRepository repository;
-  private final WebDocConfiguration configuration;
+  private final WebDocProperties configuration;
   private final WebDocMerger merger;
 
-  public WebDocModelConverter(MetadataRepository repository, WebDocConfiguration configuration, WebDocMerger merger) {
+  public WebDocModelConverter(MetadataRepository repository, WebDocProperties configuration, WebDocMerger merger) {
     this.repository = repository;
     this.configuration = configuration;
     this.merger = merger;

@@ -2,8 +2,11 @@ package cn.labzen.web.apt.internal.doc;
 
 import cn.labzen.web.apt.internal.Utils;
 
+import javax.lang.model.element.AnnotationMirror;
+import javax.lang.model.element.AnnotationValue;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
+import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.PackageElement;
 import javax.lang.model.element.RecordComponentElement;
 import javax.lang.model.element.TypeElement;
@@ -17,6 +20,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import com.squareup.javapoet.TypeName;
@@ -136,6 +140,85 @@ public final class TypeClosureResolver {
 
   private FieldDoc toFieldDoc(Element field, JavadocExtractor docExtractor) {
     String type = Utils.getSimpleName(TypeName.get(field.asType()));
-    return new FieldDoc(field.getSimpleName().toString(), type, docExtractor.extract(field));
+    return new FieldDoc(field.getSimpleName().toString(), type, docExtractor.extract(field), extractConstraints(field));
+  }
+
+  /**
+   * 泛型读取字段上的 Bean Validation 约束（不依赖具体校验框架，仅按注解简单名匹配）。
+   * 仅收集显式声明的约束；无任何约束时返回 {@code null}。
+   */
+  private FieldConstraints extractConstraints(Element field) {
+    Boolean required = null;
+    Integer minLength = null;
+    Integer maxLength = null;
+    Double minimum = null;
+    Double maximum = null;
+    String pattern = null;
+    for (AnnotationMirror am : field.getAnnotationMirrors()) {
+      Element annoEl = am.getAnnotationType().asElement();
+      if (!(annoEl instanceof TypeElement te)) {
+        continue;
+      }
+      String name = te.getSimpleName().toString();
+      Map<? extends ExecutableElement, ? extends AnnotationValue> values = am.getElementValues();
+      switch (name) {
+        case "NotNull", "NotBlank", "NotEmpty" -> required = Boolean.TRUE;
+        case "Size" -> {
+          for (Map.Entry<? extends ExecutableElement, ? extends AnnotationValue> e : values.entrySet()) {
+            String attr = e.getKey().getSimpleName().toString();
+            Object v = e.getValue().getValue();
+            if ("min".equals(attr) && v instanceof Number n && n.intValue() > 0) {
+              minLength = n.intValue();
+            }
+            if ("max".equals(attr) && v instanceof Number n && n.intValue() < Integer.MAX_VALUE) {
+              maxLength = n.intValue();
+            }
+          }
+        }
+        case "Min" -> {
+          for (Map.Entry<? extends ExecutableElement, ? extends AnnotationValue> e : values.entrySet()) {
+            if ("value".equals(e.getKey().getSimpleName().toString()) && e.getValue().getValue() instanceof Number n) {
+              minimum = n.doubleValue();
+            }
+          }
+        }
+        case "Max" -> {
+          for (Map.Entry<? extends ExecutableElement, ? extends AnnotationValue> e : values.entrySet()) {
+            if ("value".equals(e.getKey().getSimpleName().toString()) && e.getValue().getValue() instanceof Number n) {
+              maximum = n.doubleValue();
+            }
+          }
+        }
+        case "Pattern" -> {
+          for (Map.Entry<? extends ExecutableElement, ? extends AnnotationValue> e : values.entrySet()) {
+            if ("regexp".equals(e.getKey().getSimpleName().toString()) && e.getValue().getValue() instanceof String s) {
+              pattern = s;
+            }
+          }
+        }
+        default -> { /* 其它注解忽略 */ }
+      }
+    }
+    if (required == null && minLength == null && maxLength == null
+        && minimum == null && maximum == null && pattern == null) {
+      return null;
+    }
+    return new FieldConstraints(required, minLength, maxLength, minimum, maximum, pattern);
+  }
+
+  /**
+   * 收集枚举类型的取值（枚举常量名 + Javadoc 描述）；非枚举类型返回空列表。
+   */
+  public List<EnumValueDoc> collectEnumValues(TypeElement te, JavadocExtractor docExtractor) {
+    if (te.getKind() != ElementKind.ENUM) {
+      return List.of();
+    }
+    List<EnumValueDoc> values = new ArrayList<>();
+    for (Element enclosed : te.getEnclosedElements()) {
+      if (enclosed.getKind() == ElementKind.ENUM_CONSTANT) {
+        values.add(new EnumValueDoc(enclosed.getSimpleName().toString(), docExtractor.extract(enclosed)));
+      }
+    }
+    return values;
   }
 }

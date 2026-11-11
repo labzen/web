@@ -1,28 +1,29 @@
 package cn.labzen.web.doc;
 
 import cn.labzen.meta.Labzens;
+import cn.labzen.web.doc.meta.WebDocConfiguration;
 
 /**
  * web-doc 的解析/合并配置持有类。优先级：{@code labzen.yml} 的 {@code web.doc.*} 覆盖默认值；
- * 当配置接口未在 labzen 注册表中登记（测试或尚未注册场景）时，安全回退到默认值。
+ * 配置注册表未初始化（裸测试或尚未注册场景）时，安全回退到默认值。
  */
-public class WebDocConfiguration {
+public class WebDocProperties {
 
   private final boolean enabled;
   private final MismatchPolicy mismatchPolicy;
   private final MergePolicy mergePolicy;
 
-  public WebDocConfiguration() {
+  public WebDocProperties() {
     boolean e = true;
     MismatchPolicy mp = MismatchPolicy.WARN;
     MergePolicy rp = MergePolicy.MERGE_FILL;
     try {
-      WebDocConfig config = Labzens.configurationWith(WebDocConfig.class);
+      WebDocConfiguration config = Labzens.configurationWith(WebDocConfiguration.class);
       e = config.enabled();
       mp = config.mismatchPolicy();
       rp = config.mergePolicy();
     } catch (IllegalStateException ignored) {
-      // 配置注册表未登记 WebDocConfig：使用默认值
+      // 配置注册表未登记 WebDocConfiguration：使用默认值
     }
     this.enabled = e;
     this.mismatchPolicy = mp;

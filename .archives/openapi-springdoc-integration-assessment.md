@@ -316,7 +316,7 @@ web:
 5. 修改单个 Controller 后增量编译，全部接口文档完整，无重复 `operationId`、无 `FilerException`。
 6. 删除全部 Javadoc 仍能生成合法文档；文档阶段异常不影响 Controller 实现类生成，编译不失败。
 7. 未引入 SpringDoc 的业务工程编译与运行行为无变化，无 `ClassNotFoundException`，且给出明确接入诊断。
-8. NextDoc4j 与 Knife4j 均能展示 tag、summary、字段描述、响应 schema，在线调试可发起请求。
+8. （已划出 web-doc 交付范围）NextDoc4j 与 Knife4j 均能展示 tag、summary、字段描述、响应 schema，在线调试可发起请求。该项取决于消费方 UI 选型；web-doc 的交付契约为 `/v3/api-docs`，由第 1 / 2 / 3 / 9 项的集成断言覆盖。
 9. `openapi` 字段值由所接入 SpringDoc 的配置决定，框架侧无硬编码版本号。
 
 ---

@@ -5,6 +5,7 @@ import cn.labzen.web.api.doc.LabzenApiDoc;
 import cn.labzen.web.doc.metadata.DocMetadata;
 import cn.labzen.web.doc.metadata.SchemaVersion;
 
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import org.slf4j.Logger;
@@ -30,7 +31,8 @@ public class ApiDocMetadataResolver {
 
   private static final Logger log = LoggerFactory.getLogger(ApiDocMetadataResolver.class);
 
-  private final ObjectMapper objectMapper = new ObjectMapper();
+  private final ObjectMapper objectMapper = new ObjectMapper()
+      .configure(DeserializationFeature.FAIL_ON_MISSING_CREATOR_PROPERTIES, false);
   private final Map<Class<?>, DocMetadata> cache = new ConcurrentHashMap<>();
 
   /**

@@ -1,0 +1,16 @@
+package cn.labzen.web.apt.service;
+
+/**
+ * 资源状态枚举。
+ */
+public enum StatusEnum {
+
+  /**
+   * 启用。
+   */
+  ENABLED,
+  /**
+   * 停用。
+   */
+  DISABLED
+}

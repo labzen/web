@@ -99,7 +99,8 @@ public final class DocumentProcessor implements InternalProcessor {
       for (TypeElement te : schemaTypes) {
         String typeName = te.getQualifiedName().toString();
         List<FieldDoc> fields = closureResolver.collectFields(te, docExtractor);
-        schemas.put(typeName, new SchemaDoc(typeName, docExtractor.extract(te), fields));
+        schemas.put(typeName, new SchemaDoc(typeName, docExtractor.extract(te), fields,
+            closureResolver.collectEnumValues(te, docExtractor)));
       }
 
       String fingerprint = computeFingerprint(schemas);
@@ -152,7 +153,7 @@ public final class DocumentProcessor implements InternalProcessor {
     for (ElementParameter param : method.getParameters()) {
       rootTypes.add(param.getType());
       String pd = paramDocs.getOrDefault(param.getName(), "");
-      parameters.add(new FieldDoc(param.getName(), param.getType().toString(), pd));
+      parameters.add(new FieldDoc(param.getName(), param.getType().toString(), pd, null));
     }
     return new OperationDoc(name, summary, description, httpMethod,
         method.getReturnType().toString(), parameters);

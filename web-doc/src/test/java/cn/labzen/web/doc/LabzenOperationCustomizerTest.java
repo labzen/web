@@ -22,7 +22,7 @@ class LabzenOperationCustomizerTest {
 
   private final ApiDocMetadataResolver resolver = new ApiDocMetadataResolver();
   private final MetadataRepository repository = new MetadataRepository(resolver, List.of(DocController.class));
-  private final WebDocConfiguration configuration = new WebDocConfiguration();
+  private final WebDocProperties configuration = new WebDocProperties();
   private final WebDocMerger merger = new WebDocMerger();
   private final MismatchPolicyResolver mismatchResolver = new MismatchPolicyResolver();
   private final LabzenOperationCustomizer customizer =

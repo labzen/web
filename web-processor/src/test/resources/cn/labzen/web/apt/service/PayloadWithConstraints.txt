@@ -1,0 +1,31 @@
+package cn.labzen.web.apt.service;
+
+import java.util.List;
+
+/**
+ * 带校验约束的示例负载。
+ */
+public class PayloadWithConstraints {
+
+  /**
+   * 名称（2~20 字）。
+   */
+  @NotBlank
+  @Size(min = 2, max = 20)
+  private String name;
+
+  /**
+   * 年龄（0~150）。
+   */
+  @Min(0)
+  @Max(150)
+  private Integer age;
+
+  /**
+   * 编码（大写字母）。
+   */
+  @Pattern(regexp = "^[A-Z]{3}$")
+  private String code;
+
+  private List<String> tags;
+}

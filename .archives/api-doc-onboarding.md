@@ -14,7 +14,8 @@ Labzen Web 提供「编译期注解处理（APT）+ 运行时合并」的 API �
 - 继承 `StandardController` / `FileController` 的标准 CRUD / 文件方法**自动文档化**（内置专业文案，开发者无需注释）。
 - 自定义方法通过方法 Javadoc 自动抽取描述；未写注释则为空描述。
 - 标准方法若开发者在定义接口中**重声明并写 Javadoc**，以开发者文案为准（override 优先）。
-- 枚举释义、字段校验 / 约束（如 `@NotNull` 提示）的字段级补全为后续细化项。
+- 枚举常量释义与字段校验 / 约束（`@NotNull` / `@Size` / `@Min` / `@Max` / `@Pattern` 等）会写入
+  OpenAPI schema 的 `enum` 与相应校验属性。
 
 ## 2. 依赖引入
 
@@ -70,16 +71,17 @@ implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui'
 3. 引入 `web-doc`（已自动装配，无需额外配置）；应用 classpath 含 SpringDoc 时即生效。
 4. 启动应用，访问 `/v3/api-docs` 或对应 UI 页面查看文档。
 
-## 4. 配置项（`labzen.yml`，命名空间 `web.doc`）
+## 4. 配置项
 
-| 配置键 | 默认值 | 说明 |
-|---|---|---|
-| `web.doc.enabled` | `true` | 总开关；设为 `false` 完全停用 web-doc 合并 |
-| `web.doc.merge-policy` | `MERGE_FILL` | 元数据与反射结果合并策略：`MERGE_FILL`（反射为基底，补齐缺失描述）/ `METADATA_ONLY`（以元数据为准重建）/ `REFLECTION_ONLY`（不启用本模块） |
-| `web.doc.mismatch-policy` | `WARN` | APT 元数据与运行时结构指纹不符时的处理：`WARN`（沿用 merge-policy，仅告警）/ `METADATA`（强制 METADATA_ONLY）/ `FALLBACK`（强制 REFLECTION_ONLY） |
-| `web.doc.server.api-prefix` | `/api` | 注入 `servers[].url` 的 API 前缀；反向代理已带前缀时设为空字符串 |
+| 配置键 | 默认值 | 读取来源 | 说明 |
+|---|---|---|---|
+| `web.doc.enabled` | `true` | Spring 属性（`@ConditionalOnProperty`） | 总开关；设为 `false` 时 `LabzenDocAutoConfiguration` 不装载 |
+| `web.doc.merge-policy` | `MERGE_FILL` | `@Configured` 的 `meta.WebDocConfiguration` | 元数据与反射结果合并策略：`MERGE_FILL`（反射为基底，补齐缺失描述）/ `METADATA_ONLY`（以元数据为准重建）/ `REFLECTION_ONLY`（不启用本模块） |
+| `web.doc.mismatch-policy` | `WARN` | `@Configured` 的 `meta.WebDocConfiguration` | APT 元数据与运行时结构指纹不符时的处理：`WARN`（沿用 merge-policy，仅告警）/ `METADATA`（强制 METADATA_ONLY）/ `FALLBACK`（强制 REFLECTION_ONLY） |
+| `web.doc.server.api-prefix` | `/api` | Spring `Environment` | 注入 `servers[].url` 的 API 前缀；反向代理已带前缀时设为空字符串 |
 
-> 配置经 labzen 配置注册表读取；登记前安全回退默认值。
+> `merge-policy` / `mismatch-policy` 由 `WebDocMeta` 声明的包路径纳入 labzen 配置注册表读取；
+> 注册表未初始化时 `WebDocProperties` 回退默认值 `MERGE_FILL` / `WARN`（自动装配仍正常进行）。
 
 ## 5. 生产暴露策略
 
@@ -93,7 +95,8 @@ implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui'
 - **接口描述为空**：自定义方法未写 Javadoc；或控制器未标注 `@LabzenController`（`@LabzenApiDoc` 未被生成 / 识别）。
 - **标准方法没有描述**：通常不应发生（内置目录兜底）；若出现，检查是否在定义接口重声明了该方法却未提供 Javadoc
   （此时仍走目录）或重声明且写了注释（此时以开发者为准）。
-- **文档完全没出来**：确认 classpath 含 SpringDoc（`web-doc` 仅在检测到 SpringDoc 时装配）；或 `web.doc.enabled=false`。
+- **文档完全没出来**：查看启动日志中 `web-doc 未启用` 的 WARN 提示（含需引入的 SpringDoc 坐标）；
+  `web-doc` 仅在 classpath 含 SpringDoc 时装配，也可检查 `web.doc.enabled=false`。
 - **启动报元数据版本不支持**：APT 生成的 `SCHEMA_VERSION` 高于当前 `web-doc` 支持版本，需同步升级
   `web-processor` 与 `web-doc` 到一致版本。
 - **结构指纹不匹配告警**：控制器方法签名与 APT 元数据不一致（如手动改了实现类方法名），按 `mismatch-policy` 处理；

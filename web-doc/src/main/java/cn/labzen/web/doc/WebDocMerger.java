@@ -1,5 +1,7 @@
 package cn.labzen.web.doc;
 
+import cn.labzen.web.doc.metadata.EnumValueDoc;
+import cn.labzen.web.doc.metadata.FieldConstraints;
 import cn.labzen.web.doc.metadata.FieldDoc;
 import cn.labzen.web.doc.metadata.OperationDoc;
 import cn.labzen.web.doc.metadata.SchemaDoc;
@@ -8,6 +10,7 @@ import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.oas.models.parameters.Parameter;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
@@ -45,13 +48,14 @@ public class WebDocMerger {
         reflected.setDescription(metadata.getDescription());
       }
       applyMetadataFields(reflected, metadata.getFields(), true);
-      return reflected;
+    } else {
+      // MERGE_FILL
+      if (isBlank(reflected.getDescription()) && isNotBlank(metadata.getDescription())) {
+        reflected.setDescription(metadata.getDescription());
+      }
+      applyMetadataFields(reflected, metadata.getFields(), false);
     }
-    // MERGE_FILL
-    if (isBlank(reflected.getDescription()) && isNotBlank(metadata.getDescription())) {
-      reflected.setDescription(metadata.getDescription());
-    }
-    applyMetadataFields(reflected, metadata.getFields(), false);
+    applyEnumValues(reflected, metadata);
     return reflected;
   }
 
@@ -72,13 +76,64 @@ public class WebDocMerger {
             prop.setDescription(fd.getDescription());
           }
         }
+        applyFieldConstraints(reflected, prop, fd);
       } else {
-        // 元数据声明但反射侧缺失：补回（携带描述与基础类型）
+        // 元数据声明但反射侧缺失：补回（携带描述、约束与基础类型）
         Schema added = new Schema();
         added.setType(toOasType(fd.getType()));
         added.setDescription(fd.getDescription());
+        applyFieldConstraints(reflected, added, fd);
         properties.put(fd.getName(), added);
       }
+    }
+  }
+
+  private static void applyFieldConstraints(Schema reflected, Schema prop, FieldDoc fd) {
+    FieldConstraints c = fd.getConstraints();
+    if (c == null) {
+      return;
+    }
+    if (Boolean.TRUE.equals(c.getRequired())) {
+      reflected.addRequiredItem(fd.getName());
+      prop.setNullable(false);
+    }
+    if (c.getMinLength() != null) {
+      prop.setMinLength(c.getMinLength());
+    }
+    if (c.getMaxLength() != null) {
+      prop.setMaxLength(c.getMaxLength());
+    }
+    if (c.getMinimum() != null) {
+      prop.setMinimum(BigDecimal.valueOf(c.getMinimum()));
+    }
+    if (c.getMaximum() != null) {
+      prop.setMaximum(BigDecimal.valueOf(c.getMaximum()));
+    }
+    if (isNotBlank(c.getPattern())) {
+      prop.setPattern(c.getPattern());
+    }
+  }
+
+  private static void applyEnumValues(Schema reflected, SchemaDoc metadata) {
+    List<EnumValueDoc> enumValues = metadata.getEnumValues();
+    if (enumValues == null || enumValues.isEmpty()) {
+      return;
+    }
+    List<Object> values = new java.util.ArrayList<>();
+    StringBuilder desc = new StringBuilder();
+    for (EnumValueDoc ev : enumValues) {
+      values.add(ev.getValue());
+      if (isNotBlank(ev.getDescription())) {
+        if (desc.length() > 0) {
+          desc.append("；");
+        }
+        desc.append(ev.getValue()).append("：").append(ev.getDescription());
+      }
+    }
+    reflected.setEnum(values);
+    if (desc.length() > 0) {
+      String base = reflected.getDescription();
+      reflected.setDescription((isNotBlank(base) ? base + " " : "") + "可选值：" + desc);
     }
   }
 

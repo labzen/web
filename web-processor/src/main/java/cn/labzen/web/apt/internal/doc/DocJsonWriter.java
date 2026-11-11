@@ -89,6 +89,24 @@ public final class DocJsonWriter {
       appendField(sb, fields.get(i));
     }
     sb.append(']');
+    List<EnumValueDoc> enumValues = schema.enumValues();
+    if (enumValues != null && !enumValues.isEmpty()) {
+      sb.append(",\"enumValues\":[");
+      for (int i = 0; i < enumValues.size(); i++) {
+        if (i > 0) {
+          sb.append(',');
+        }
+        appendEnumValue(sb, enumValues.get(i));
+      }
+      sb.append(']');
+    }
+    sb.append('}');
+  }
+
+  private static void appendEnumValue(StringBuilder sb, EnumValueDoc ev) {
+    sb.append('{');
+    sb.append("\"value\":\"").append(JsonEscape.escape(ev.value())).append("\",");
+    sb.append("\"description\":\"").append(JsonEscape.escape(ev.description())).append("\"");
     sb.append('}');
   }
 
@@ -97,6 +115,50 @@ public final class DocJsonWriter {
     sb.append("\"name\":\"").append(JsonEscape.escape(field.name())).append("\",");
     sb.append("\"type\":\"").append(JsonEscape.escape(field.type())).append("\",");
     sb.append("\"description\":\"").append(JsonEscape.escape(field.description())).append("\"");
+    FieldConstraints constraints = field.constraints();
+    if (constraints != null) {
+      sb.append(",\"constraints\":{");
+      boolean first = true;
+      if (constraints.required() != null) {
+        sb.append("\"required\":").append(constraints.required());
+        first = false;
+      }
+      if (constraints.minLength() != null) {
+        if (!first) {
+          sb.append(',');
+        }
+        sb.append("\"minLength\":").append(constraints.minLength());
+        first = false;
+      }
+      if (constraints.maxLength() != null) {
+        if (!first) {
+          sb.append(',');
+        }
+        sb.append("\"maxLength\":").append(constraints.maxLength());
+        first = false;
+      }
+      if (constraints.minimum() != null) {
+        if (!first) {
+          sb.append(',');
+        }
+        sb.append("\"minimum\":").append(constraints.minimum());
+        first = false;
+      }
+      if (constraints.maximum() != null) {
+        if (!first) {
+          sb.append(',');
+        }
+        sb.append("\"maximum\":").append(constraints.maximum());
+        first = false;
+      }
+      if (constraints.pattern() != null) {
+        if (!first) {
+          sb.append(',');
+        }
+        sb.append("\"pattern\":\"").append(JsonEscape.escape(constraints.pattern())).append('"');
+      }
+      sb.append('}');
+    }
     sb.append('}');
   }
 
