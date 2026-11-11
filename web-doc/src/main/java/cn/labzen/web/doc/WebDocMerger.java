@@ -15,16 +15,16 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * APT 文档元数据与 SpringDoc 反射结果的合并引擎（T3.3）。
+ * APT 文档元数据与 SpringDoc 反射结果的合并引擎。
  * <p>
- * 按 {@link MergePolicy} 把元数据中的描述 / 字段释义补齐进 Swagger 模型，规则与基线文档 §1.7 一致：
+ * 按 {@link MergePolicy} 把元数据中的描述 / 字段释义、枚举释义、字段约束补齐进 Swagger 模型，
+ * 规则与基线文档 §1.7 一致：
  * <ul>
  *   <li>{@link MergePolicy#MERGE_FILL}：以反射侧为基底，元数据补齐反射侧缺失的 {@code description}；
  *        元数据声明了但反射侧缺失的字段（如 APT 可见而 Jackson 因 {@code @JsonIgnore} 等未暴露的字段）补回；</li>
  *   <li>{@link MergePolicy#METADATA_ONLY}：完全以元数据重建描述（反射侧仅作为类型/序列化名兜底）；</li>
  *   <li>{@link MergePolicy#REFLECTION_ONLY}：原样返回反射侧，等价于不启用本模块。</li>
  * </ul>
- * 枚举释义 / 校验 / 约束的字段当前元数据模型尚未承载，留待 T3.3 后续细化（见 {@code SchemaDoc}）。
  */
 public class WebDocMerger {
 

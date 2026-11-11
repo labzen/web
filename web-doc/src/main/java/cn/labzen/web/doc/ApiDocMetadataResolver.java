@@ -4,18 +4,15 @@ import cn.labzen.web.api.doc.ApiDocMetadata;
 import cn.labzen.web.api.doc.LabzenApiDoc;
 import cn.labzen.web.doc.metadata.DocMetadata;
 import cn.labzen.web.doc.metadata.SchemaVersion;
-
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
-
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 运行时解析 APT 文档元数据（T3.1）。
+ * 运行时解析 APT 文档元数据。
  * <p>
  * 入参为 Spring 注入的 Controller 实现类（即 {@code HandlerMethod.getBeanType()} 的返回类型，标准 Spring 语义下
  * {@code @LabzenApiDoc} 以 RUNTIME 保留必然可读）。流程：
@@ -27,9 +24,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * </ol>
  * 任一环节失败时返回 {@code null}（降级为纯 SpringDoc 反射），不中断文档生成主流程。
  */
+@Slf4j
 public class ApiDocMetadataResolver {
-
-  private static final Logger log = LoggerFactory.getLogger(ApiDocMetadataResolver.class);
 
   private final ObjectMapper objectMapper = new ObjectMapper()
       .configure(DeserializationFeature.FAIL_ON_MISSING_CREATOR_PROPERTIES, false);
@@ -62,7 +58,7 @@ public class ApiDocMetadataResolver {
     }
     Class<?> metaClass = annotation.value();
     if (metaClass == null || !ApiDocMetadata.class.isAssignableFrom(metaClass)) {
-      log.warn("Controller {} 的 @LabzenApiDoc 未指向有效的 ApiDocMetadata 实现，跳过文档合并",
+      logger.warn("Controller {} 的 @LabzenApiDoc 未指向有效的 ApiDocMetadata 实现，跳过文档合并",
           controllerImplClass.getName());
       return null;
     }
@@ -73,12 +69,12 @@ public class ApiDocMetadataResolver {
     }
     SchemaVersion.Compatibility compatibility = SchemaVersion.compatibility(version);
     if (compatibility == SchemaVersion.Compatibility.UNSUPPORTED) {
-      log.error("APT 元数据版本 {} 高于 web-doc 支持版本 {}，拒绝合并（请升级 web-doc）：{}",
+      logger.error("APT 元数据版本 {} 高于 web-doc 支持版本 {}，拒绝合并（请升级 web-doc）：{}",
           version, SchemaVersion.CURRENT, metaClass.getName());
       return null;
     }
     if (compatibility == SchemaVersion.Compatibility.LEGACY) {
-      log.warn("APT 元数据版本 {} 低于 web-doc 支持版本 {}，按旧结构解析（可能缺失新字段）：{}",
+      logger.warn("APT 元数据版本 {} 低于 web-doc 支持版本 {}，按旧结构解析（可能缺失新字段）：{}",
           version, SchemaVersion.CURRENT, metaClass.getName());
     }
 
@@ -89,7 +85,7 @@ public class ApiDocMetadataResolver {
     try {
       return objectMapper.readValue(json, DocMetadata.class);
     } catch (Exception e) {
-      log.error("解析 APT 文档元数据 JSON 失败：{}", metaClass.getName(), e);
+      logger.error("解析 APT 文档元数据 JSON 失败：{}", metaClass.getName(), e);
       return null;
     }
   }
@@ -98,7 +94,7 @@ public class ApiDocMetadataResolver {
     try {
       return metaClass.getField("SCHEMA_VERSION").getInt(null);
     } catch (Exception e) {
-      log.warn("无法读取元数据类 {} 的 SCHEMA_VERSION 常量，跳过文档合并", metaClass.getName(), e);
+      logger.warn("无法读取元数据类 {} 的 SCHEMA_VERSION 常量，跳过文档合并", metaClass.getName(), e);
       return -1;
     }
   }
@@ -108,7 +104,7 @@ public class ApiDocMetadataResolver {
       Object value = metaClass.getField("JSON").get(null);
       return value instanceof String s ? s : null;
     } catch (Exception e) {
-      log.warn("无法读取元数据类 {} 的 JSON 常量，跳过文档合并", metaClass.getName(), e);
+      logger.warn("无法读取元数据类 {} 的 JSON 常量，跳过文档合并", metaClass.getName(), e);
       return null;
     }
   }

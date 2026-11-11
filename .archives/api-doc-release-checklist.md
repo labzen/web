@@ -19,7 +19,7 @@
 | 组件 | 版本 | 说明 |
 |---|---|---|
 | SpringDoc | `2.8.0`（BOM 属性 `springdoc.version`） | web-doc 适配其 `OperationCustomizer` / `GlobalOpenApiCustomizer` / `ModelConverter` 扩展点（`web-doc` pom 注释标注 2.8） |
-| Spring Boot | 3.x（由 `labzen.spring` 管理） | 自动装配基于 Boot 3 的 `@AutoConfiguration` |
+| Spring Boot | 3.x（由 `labzen.spring` 管理） | 经 `AutoConfiguration.imports` 登记自动配置类 |
 | Jackson | 应用提供（`jackson-databind` 在 web-doc 中为 `provided`） | 运行时解析元数据 JSON |
 
 ## 3. 版本兼容矩阵
@@ -35,7 +35,8 @@
 
 - [ ] `web-processor` 产物含 `META-INF/services/javax.annotation.processing.Processor`（处理器注册）。
 - [ ] `web-doc` 产物含 `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`，
-      且登记 `cn.labzen.web.doc.LabzenDocAutoConfiguration` 与 `cn.labzen.web.doc.LabzenDocDiagnostics`。
+      且登记 `cn.labzen.web.doc.spring.LabzenDocAutoConfiguration` 与
+      `cn.labzen.web.doc.spring.LabzenDocDiagnostics`。
 - [ ] `web-doc` 产物含 `META-INF/services/cn.labzen.meta.component.DeclaredComponent`，
       且登记 `cn.labzen.web.doc.meta.WebDocMeta`。
 - [ ] 三者（web-api / web-processor / web-doc）版本号一致（同 `revision`）。

@@ -2,6 +2,8 @@ package cn.labzen.web.doc;
 
 import cn.labzen.web.api.doc.ApiDocMetadata;
 import cn.labzen.web.api.doc.LabzenApiDoc;
+import cn.labzen.web.doc.spring.LabzenOperationCustomizer;
+import cn.labzen.web.doc.spring.WebDocProperties;
 
 import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.parameters.Parameter;
@@ -15,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 /**
- * T3.4 代码级验证：{@link LabzenOperationCustomizer} 从 {@link HandlerMethod} 读取元数据，补齐接口描述 / operationId / 参数描述。
+ * {@link LabzenOperationCustomizer} 从 {@link HandlerMethod} 读取元数据，补齐接口描述 / operationId / 参数描述。
  * 不启动 Spring 上下文（{@link HandlerMethod} 可直接构造）。
  */
 class LabzenOperationCustomizerTest {

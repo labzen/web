@@ -5,6 +5,7 @@ import cn.labzen.meta.Labzens;
 import cn.labzen.meta.component.DeclaredComponent;
 import cn.labzen.web.doc.meta.WebDocConfiguration;
 import cn.labzen.web.doc.meta.WebDocMeta;
+import cn.labzen.web.doc.spring.WebDocProperties;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 

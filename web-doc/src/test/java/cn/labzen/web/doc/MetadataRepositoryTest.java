@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
- * T3.4 代码级验证：{@link MetadataRepository} 由 Controller 类集合建立索引（不依赖 Spring 容器）。
+ * {@link MetadataRepository} 由 Controller 类集合建立索引（不依赖 Spring 容器）。
  */
 class MetadataRepositoryTest {
 

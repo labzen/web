@@ -3,7 +3,7 @@ package cn.labzen.web.doc.integration;
 import cn.labzen.web.api.doc.ApiDocMetadata;
 
 /**
- * 模拟 APT 生成的元数据类（与 {@code DocJsonWriter} 输出格式一致），内含 T2.9 标准接口文档目录文案，
+ * 模拟 APT 生成的元数据类（与 {@code DocJsonWriter} 输出格式一致），内含内置标准接口文档目录文案，
  * 用于验证 APT 元数据经 web-doc 运行时合并后，能正确出现在 {@code /v3/api-docs} 中。
  */
 public class SampleControllerDoc implements ApiDocMetadata {

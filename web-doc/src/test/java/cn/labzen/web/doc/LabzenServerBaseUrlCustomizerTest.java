@@ -1,5 +1,7 @@
 package cn.labzen.web.doc;
 
+import cn.labzen.web.doc.spring.LabzenServerBaseUrlCustomizer;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.MapPropertySource;
@@ -10,7 +12,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * T3.7 代码级验证：{@link LabzenServerBaseUrlCustomizer} 在基址路径段上追加 API 前缀（customize 返回改造后基址）。
+ * {@link LabzenServerBaseUrlCustomizer} 在基址路径段上追加 API 前缀（customize 返回改造后基址）。
  */
 class LabzenServerBaseUrlCustomizerTest {
 

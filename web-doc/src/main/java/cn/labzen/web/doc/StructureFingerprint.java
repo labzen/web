@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.TreeSet;
 
 /**
- * 运行时结构指纹（T3.2）：用于检测「Controller 实际结构与 APT 文档元数据是否一致」。
+ * 运行时结构指纹：用于检测「Controller 实际结构与 APT 文档元数据是否一致」。
  * <p>
  * 典型场景：开发者改了接口（增删方法、改参数/返回类型）却未用 APT 重新编译，导致元数据与运行时不匹配。
  * 指纹分别由「运行时反射 Controller 的请求映射方法签名」与「APT 元数据中的 operations」计算得到，

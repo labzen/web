@@ -20,7 +20,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * T4.2 验收：基线文档 §8 验收标准（运行期可自动化的部分）。
+ * 基线文档 §8 验收标准（运行期可自动化的部分）。
  * 复用 {@code integration} 包的 {@code TestApplication} 启动 Spring Boot 上下文。
  */
 @SpringBootTest

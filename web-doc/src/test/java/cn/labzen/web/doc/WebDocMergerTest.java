@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * T3.3 代码级验证：{@link WebDocMerger} 按 {@link MergePolicy} 把 APT 元数据描述补齐进 Swagger 模型。
+ * {@link WebDocMerger} 按 {@link MergePolicy} 把 APT 元数据描述补齐进 Swagger 模型。
  * 使用 Swagger 模型对象直接构造，不启动 Spring 上下文。
  */
 class WebDocMergerTest {

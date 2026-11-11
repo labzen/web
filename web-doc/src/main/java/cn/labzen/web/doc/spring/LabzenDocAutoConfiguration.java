@@ -1,20 +1,26 @@
-package cn.labzen.web.doc;
+package cn.labzen.web.doc.spring;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import cn.labzen.logger.Loggers;
+import cn.labzen.logger.kernel.LabzenLogger;
+import cn.labzen.logger.kernel.enums.Status;
+import cn.labzen.web.doc.ApiDocMetadataResolver;
+import cn.labzen.web.doc.MetadataRepository;
+import cn.labzen.web.doc.MismatchPolicyResolver;
+import cn.labzen.web.doc.WebDocMerger;
 import org.springdoc.core.customizers.OperationCustomizer;
-import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.env.Environment;
 
+import static cn.labzen.web.api.definition.Constants.LOGGER_SCENE_WEB_INIT;
+
 /**
  * web-doc 自动装配。
  * <p>
- * 关键前提（T0.4 验证）：仅在 SpringDoc 位于 classpath（{@link OperationCustomizer} 可解析）时装载，
- * 故业务应用未引入 SpringDoc 时本模块零影响。所有 Bean 再经 {@code web.doc.enabled}（默认 true）二次门控。
+ * 仅在 SpringDoc 位于 classpath（{@link OperationCustomizer} 可解析）时装载，
+ * 业务应用未引入 SpringDoc 时本模块零影响。所有 Bean 再经 {@code web.doc.enabled}（默认 true）二次门控。
  * <p>
  * 各定制器均为 Spring Bean，被 SpringDoc 自动收集：
  * <ul>
@@ -22,12 +28,11 @@ import org.springframework.core.env.Environment;
  *   <li>{@link LabzenGlobalOpenApiCustomizer} / {@link LabzenServerBaseUrlCustomizer}：SpringDoc 在构建 OpenAPI 时调用。</li>
  * </ul>
  */
-@AutoConfiguration
 @ConditionalOnClass(OperationCustomizer.class)
 @ConditionalOnProperty(name = "web.doc.enabled", havingValue = "true", matchIfMissing = true)
 public class LabzenDocAutoConfiguration {
 
-  private static final Logger log = LoggerFactory.getLogger(LabzenDocAutoConfiguration.class);
+  private final LabzenLogger logger = Loggers.getLogger(LabzenDocAutoConfiguration.class);
 
   @Bean
   public WebDocProperties webDocConfiguration() {
@@ -57,8 +62,11 @@ public class LabzenDocAutoConfiguration {
   @Bean
   public WebDocModelConverter webDocModelConverter(MetadataRepository repository,
                                                   WebDocProperties configuration, WebDocMerger merger) {
-    log.info("web-doc 已装配：检测到 SpringDoc，mismatch-policy={}, merge-policy={}",
-        configuration.getMismatchPolicy(), configuration.getMergePolicy());
+    logger.atInfo()
+          .status(Status.IMPORTANT)
+          .scene(LOGGER_SCENE_WEB_INIT)
+          .log("web-doc 已装配：检测到 SpringDoc，mismatch-policy={}, merge-policy={}",
+              configuration.getMismatchPolicy(), configuration.getMergePolicy());
     return new WebDocModelConverter(repository, configuration, merger);
   }
 

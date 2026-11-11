@@ -1,6 +1,8 @@
-package cn.labzen.web.doc;
+package cn.labzen.web.doc.spring;
 
 import cn.labzen.meta.Labzens;
+import cn.labzen.web.doc.MergePolicy;
+import cn.labzen.web.doc.MismatchPolicy;
 import cn.labzen.web.doc.meta.WebDocConfiguration;
 
 /**

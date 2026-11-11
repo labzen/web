@@ -2,6 +2,8 @@ package cn.labzen.web.doc;
 
 import cn.labzen.web.api.doc.ApiDocMetadata;
 import cn.labzen.web.api.doc.LabzenApiDoc;
+import cn.labzen.web.doc.spring.WebDocModelConverter;
+import cn.labzen.web.doc.spring.WebDocProperties;
 
 import io.swagger.v3.core.converter.AnnotatedType;
 import io.swagger.v3.core.converter.ModelConverter;
@@ -22,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * T3.6 代码级验证：{@link WebDocModelConverter} 委派链产出基础 schema 后，按元数据补齐属性描述并补回缺失字段。
+ * {@link WebDocModelConverter} 委派链产出基础 schema 后，按元数据补齐属性描述并补回缺失字段。
  * 不启动 Spring 上下文（以桩 {@link ModelConverterContext} 与链桩代替）。
  */
 class WebDocModelConverterTest {

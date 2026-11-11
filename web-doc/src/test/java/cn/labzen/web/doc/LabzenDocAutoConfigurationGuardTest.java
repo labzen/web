@@ -1,5 +1,9 @@
 package cn.labzen.web.doc;
 
+import cn.labzen.web.doc.spring.LabzenDocAutoConfiguration;
+import cn.labzen.web.doc.spring.LabzenDocDiagnostics;
+import cn.labzen.web.doc.spring.WebDocModelConverter;
+import cn.labzen.web.doc.spring.WebDocProperties;
 import org.junit.jupiter.api.Test;
 import org.springdoc.core.customizers.OperationCustomizer;
 import org.springframework.beans.factory.InitializingBean;
@@ -77,7 +81,7 @@ class LabzenDocAutoConfigurationGuardTest {
         "META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports")) {
       assertThat(in).isNotNull();
       String imports = new String(in.readAllBytes(), StandardCharsets.UTF_8);
-      assertThat(imports).contains("cn.labzen.web.doc.LabzenDocDiagnostics");
+      assertThat(imports).contains("cn.labzen.web.doc.spring.LabzenDocDiagnostics");
     }
   }
 }

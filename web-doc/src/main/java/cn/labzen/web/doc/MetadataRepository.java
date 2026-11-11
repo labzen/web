@@ -5,9 +5,7 @@ import cn.labzen.web.api.doc.LabzenApiDoc;
 import cn.labzen.web.doc.metadata.DocMetadata;
 import cn.labzen.web.doc.metadata.OperationDoc;
 import cn.labzen.web.doc.metadata.SchemaDoc;
-
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationContext;
 import org.springframework.stereotype.Controller;
 import org.springframework.util.ClassUtils;
@@ -21,7 +19,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * APT 文档元数据运行时索引（T3.4 接线核心）。
+ * APT 文档元数据运行时索引。
  * <p>
  * 按用户拍板的方式：遍历 Spring 容器中带 {@link Controller} 注解的 Bean（含 {@link org.springframework.web.bind.annotation.RestController}，
  * 因其元注解即 {@code @Controller}），从 Bean 类型（经 {@link ClassUtils#getUserClass} 剥离 CGLIB 代理）读取
@@ -32,9 +30,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * </ul>
  * 扫描逻辑与 Spring 容器解耦为 {@link #buildIndex}，便于代码级测试直接喂入 Controller 类集合。
  */
+@Slf4j
 public class MetadataRepository {
-
-  private static final Logger log = LoggerFactory.getLogger(MetadataRepository.class);
 
   private final ApiDocMetadataResolver resolver;
   private final Map<Class<?>, DocMetadata> byController = new ConcurrentHashMap<>();
@@ -76,7 +73,7 @@ public class MetadataRepository {
       for (Map.Entry<String, SchemaDoc> entry : meta.getSchemas().entrySet()) {
         SchemaDoc previous = schemaByType.putIfAbsent(entry.getKey(), entry.getValue());
         if (previous != null && !previous.equals(entry.getValue())) {
-          log.warn("类型 {} 在多个 Controller 的 APT 元数据中出现且描述不一致，采用首个", entry.getKey());
+          logger.warn("类型 {} 在多个 Controller 的 APT 元数据中出现且描述不一致，采用首个", entry.getKey());
         }
       }
     }

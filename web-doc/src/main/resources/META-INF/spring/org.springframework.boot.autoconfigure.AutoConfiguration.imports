@@ -1,2 +1,2 @@
-cn.labzen.web.doc.LabzenDocAutoConfiguration
-cn.labzen.web.doc.LabzenDocDiagnostics
+cn.labzen.web.doc.spring.LabzenDocAutoConfiguration
+cn.labzen.web.doc.spring.LabzenDocDiagnostics

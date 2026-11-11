@@ -14,12 +14,21 @@ import cn.labzen.web.doc.MismatchPolicy;
 @Configured(namespace = "web")
 public interface WebDocConfiguration {
 
+  /**
+   * 是否启用 web-doc 合并，默认 true。
+   */
   @Item(path = "doc.enabled", required = false, defaultValue = "true")
   boolean enabled();
 
+  /**
+   * 结构指纹不匹配时的处理策略，默认 WARN。
+   */
   @Item(path = "doc.mismatch-policy", required = false, defaultValue = "WARN")
   MismatchPolicy mismatchPolicy();
 
+  /**
+   * 元数据与反射结果的合并策略，默认 MERGE_FILL。
+   */
   @Item(path = "doc.merge-policy", required = false, defaultValue = "MERGE_FILL")
   MergePolicy mergePolicy();
 }

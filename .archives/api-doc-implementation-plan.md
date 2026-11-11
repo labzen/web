@@ -102,8 +102,12 @@ public interface WebDocConfiguration {
 | `web-parent/pom.xml:71-97` | 新增 `springdoc.version` 属性与 `springdoc-openapi-starter-common` 的 dependencyManagement 条目；**不覆盖** `cn.labzen:parent:21.3` 管理的 Spring / Spring Boot 版本 |
 | `web-api/pom.xml:18-46` | 增加 `io.swagger.core.v3:swagger-annotations-jakarta`（compile） |
 | `web-doc/pom.xml`（新） | `web-api`(compile)、`cn.labzen:spring`(provided)、`jackson-databind`(provided)、`springdoc-openapi-starter-common`(optional/provided)、`spring-boot-starter-web`(provided)；test 范围引 `springdoc-openapi-starter-webmvc-ui`、JUnit、MockMvc |
-| `web-doc/src/main/resources/META-INF/spring/...AutoConfiguration.imports`（新） | 注册 `LabzenDocAutoConfiguration` |
+| `web-doc/src/main/resources/META-INF/spring/...AutoConfiguration.imports`（新） | 逐行登记 `cn.labzen.web.doc.spring.LabzenDocAutoConfiguration` 与 `cn.labzen.web.doc.spring.LabzenDocDiagnostics` |
 | `web-processor` | 不新增第三方依赖 |
+
+自动配置类与各 SpringDoc 定制器位于 `cn.labzen.web.doc.spring` 包；配置接口 `WebDocConfiguration` 与组件声明
+`WebDocMeta` 位于 `cn.labzen.web.doc.meta` 包。自动配置类仅经 `AutoConfiguration.imports` 发现，类上不标注
+`@AutoConfiguration`。
 
 自动装配条件：`@ConditionalOnClass(OperationCustomizer.class)` + `@ConditionalOnProperty(web.doc.enabled, matchIfMissing=true)`；未引 SpringDoc 时整类跳过，不产生 Bean 与异常（C7）。
 
@@ -187,7 +191,7 @@ public interface WebDocConfiguration {
 | T1.2 | **完成** | `web-api/src/main/java/cn/labzen/web/api/doc/` 新增契约：`ApiDocMetadata`（标记接口，零依赖）与 `LabzenApiDoc`（RUNTIME 保留、`@Target(TYPE)`、`Class<? extends ApiDocMetadata> value()`）。**未**在 web-api 引入 swagger-annotations-jakarta——`swagger` 类型由 web-doc 经 springdoc 传递依赖获取，web-api 仍零第三方运行时依赖 |
 | T1.3 | **完成** | `web-doc` 定义 `MismatchPolicy`（WARN/METADATA/FALLBACK）与 `MergePolicy`（MERGE_FILL/METADATA_ONLY/REFLECTION_ONLY）枚举；`cn.labzen.web.doc.meta` 包下 `WebDocConfiguration`（`@Configured(namespace="web")`，项 `doc.enabled`/`doc.mismatch-policy`/`doc.merge-policy`）与 `WebDocMeta`（`DeclaredComponent`，经 `META-INF/services/cn.labzen.meta.component.DeclaredComponent` 登记）；`WebDocProperties`（构造时读取配置接口，注册表未初始化时回退默认值）由 `WebDocMetaTest` 验证登记链路 |
 | T1.4 | **完成（骨架）** | `web-doc/.../metadata/SchemaVersion`（CURRENT=1 + compatibility 三分支：COMPATIBLE/UNSUPPORTED/LEGACY）与 `DocMetadata`（schemaVersion + controllers + raw 容器）。完整元数据模型与 Jackson 反序列化器在 T2 细化 |
-| T1.5 | **完成（骨架）** | `LabzenDocAutoConfiguration`：`@AutoConfiguration` + `@ConditionalOnClass(OperationCustomizer.class)`（无 SpringDoc 时整类不装载→零影响），`webDocConfiguration()` 与 `webDocModelConverter()` 两个 Bean 再经 `@ConditionalOnProperty(name="web.doc.enabled", matchIfMissing=true)` 门控；`WebDocModelConverter` 实现 `io.swagger.v3.core.converter.ModelConverter`，作为 Spring Bean 由 SpringDoc 2.8 的 `ModelConverterRegistrar` 自动收集（Bean 式注册，印证 T0.4）；`META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports` 已登记。启动诊断以 SLF4J INFO 输出 mismatch/merge 策略 |
+| T1.5 | **完成（骨架）** | `LabzenDocAutoConfiguration`：经 `AutoConfiguration.imports` 登记，`@ConditionalOnClass(OperationCustomizer.class)`（无 SpringDoc 时整类不装载→零影响），`webDocConfiguration()` 与 `webDocModelConverter()` 两个 Bean 再经 `@ConditionalOnProperty(name="web.doc.enabled", matchIfMissing=true)` 门控；`WebDocModelConverter` 实现 `io.swagger.v3.core.converter.ModelConverter`，作为 Spring Bean 由 SpringDoc 2.8 的 `ModelConverterRegistrar` 自动收集（Bean 式注册，印证 T0.4）；`META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports` 已登记。装配日志经 labzen-logger 的 `status` / `scene` 增强输出 mismatch / merge 策略；SpringDoc 缺席时由 `LabzenDocDiagnostics` 以 WARN 输出接入提示 |
 
 > T1 运行时装配与「`@Configured` 读取 labzen.yml 覆盖默认值」已在 T4.1 真实 web-doc Boot 上下文中验证（上下文启动即装载 `LabzenDocAutoConfiguration`，`/v3/api-docs` 正常合并，策略由配置驱动）。T1 可构建性与结构正确性亦经 `mvn -pl web-doc -am verify` 确认。
 
@@ -257,7 +261,7 @@ public interface WebDocConfiguration {
 | T3.7 | **完成（代码级验证）** | `LabzenServerBaseUrlCustomizer`（`ServerBaseUrlCustomizer` + `Ordered.HIGHEST_PRECEDENCE`）：适配 SpringDoc 2.8.0 的 `customize(String serverBaseUrl, HttpRequest)` 返回改造后基址，在路径段追加 API 前缀（默认 `/api`，可被 `web.doc.server.api-prefix` 覆盖）。`LabzenServerBaseUrlCustomizerTest`（2 例，以 `StandardEnvironment` + `MapPropertySource` 注入前缀）→ 全绿 |
 | T3.8 | **完成（核心 JSON 集成）；C8 已划出交付范围** | 核心交付物「最终 `/v3/api-docs` JSON 集成断言」已在 T4.1 / T4.2 真实 Boot 上下文落地（C1 中文 description、C2 标准响应信封、C3 paths 一致、C9 openapi 3.x）。`Ordered` 与 NextDoc4j / Knife4j 插件协同属消费方 UI 层（C8 已划出 web-doc 交付范围）；web-doc 各定制器已用 `Ordered` 约定顺序（`WebDocModelConverter` / `LabzenServerBaseUrlCustomizer` 取 `HIGHEST_PRECEDENCE`，`LabzenOperationCustomizer` 取 `LOWEST_PRECEDENCE-10`），与 SpringDoc 默认链共存不互相覆盖 |
 
-> **T3.4~T3.7 接线方式**：`LabzenDocAutoConfiguration`（`@AutoConfiguration` + `@ConditionalOnClass(OperationCustomizer.class)` + `@ConditionalOnProperty(web.doc.enabled, 默认 true)`）声明 `WebDocProperties` / `ApiDocMetadataResolver` / `MetadataRepository` / `WebDocMerger` / `MismatchPolicyResolver` / `WebDocModelConverter` / `LabzenOperationCustomizer` / `LabzenGlobalOpenApiCustomizer` / `LabzenServerBaseUrlCustomizer` 全部 Bean；各定制器由 SpringDoc 自动收集生效。`AutoConfiguration.imports` 逐行登记 `LabzenDocAutoConfiguration` 与 `LabzenDocDiagnostics`（`@ConditionalOnMissingClass(OperationCustomizer)`，SpringDoc 缺席时输出接入提示）。
+> **T3.4~T3.7 接线方式**：`LabzenDocAutoConfiguration`（`@ConditionalOnClass(OperationCustomizer.class)` + `@ConditionalOnProperty(web.doc.enabled, 默认 true)`）声明 `WebDocProperties` / `ApiDocMetadataResolver` / `MetadataRepository` / `WebDocMerger` / `MismatchPolicyResolver` / `WebDocModelConverter` / `LabzenOperationCustomizer` / `LabzenGlobalOpenApiCustomizer` / `LabzenServerBaseUrlCustomizer` 全部 Bean；各定制器由 SpringDoc 自动收集生效。`AutoConfiguration.imports` 逐行登记 `cn.labzen.web.doc.spring.LabzenDocAutoConfiguration` 与 `cn.labzen.web.doc.spring.LabzenDocDiagnostics`（`@ConditionalOnMissingClass(OperationCustomizer)`，SpringDoc 缺席时输出接入提示）。
 > **SpringDoc 版本**：`web-parent` 的 `springdoc.version=2.8.0`，`web-doc` 依赖 `springdoc-openapi-starter-webmvc-api:2.8.0`；扩展点 API 为 `customise` 英式拼写、`Components` 用 `addSchemas`/`addResponses`、`ServerBaseUrlCustomizer` 为 `customize(String,HttpRequest)` 返回 String、`GlobalOpenApiCustomizer` 不在接口内定义 `Ordered`。
 > **T3.8 集成断言已落地**：受早期「labzen-logger NPE」误判（实为测试 classpath 缺 logback）阻塞的 `/v3/api-docs` JSON 集成断言，已在 T4.1 引入 `spring-boot-starter-test`（带来 logback）后于真实 Boot 上下文验证（见 T4.1 / T4.2）。NextDoc4j / Knife4j UI 协同（C8）已划出 web-doc 交付范围。
 

@@ -1,4 +1,4 @@
-package cn.labzen.web.doc;
+package cn.labzen.web.doc.spring;
 
 import org.springdoc.core.customizers.ServerBaseUrlCustomizer;
 import org.springframework.core.Ordered;
@@ -7,7 +7,7 @@ import org.springframework.http.HttpRequest;
 import org.springframework.web.util.UriComponentsBuilder;
 
 /**
- * OpenAPI 服务基址定制器（T3.7）。
+ * OpenAPI 服务基址定制器。
  * <p>
  * 把 {@code servers[].url} 修正为「servlet context-path + API 前缀」的实际基址，使文档中的 Server 与运行时一致
  * （含反向代理、{@code /api} 前缀、context-path 场景）。API 前缀默认 {@code /api}，可由

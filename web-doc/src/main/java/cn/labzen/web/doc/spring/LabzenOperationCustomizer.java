@@ -1,32 +1,34 @@
-package cn.labzen.web.doc;
+package cn.labzen.web.doc.spring;
 
 import cn.labzen.web.api.response.result.FileResult;
-
+import cn.labzen.web.doc.MergePolicy;
+import cn.labzen.web.doc.MetadataRepository;
+import cn.labzen.web.doc.MismatchPolicyResolver;
+import cn.labzen.web.doc.StructureFingerprint;
+import cn.labzen.web.doc.WebDocMerger;
 import cn.labzen.web.doc.metadata.DocMetadata;
-
+import cn.labzen.web.doc.metadata.OperationDoc;
 import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.media.Content;
 import io.swagger.v3.oas.models.media.MediaType;
 import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.responses.ApiResponses;
-
-import java.lang.reflect.Method;
-
+import jakarta.annotation.Nonnull;
 import org.springdoc.core.customizers.OperationCustomizer;
-import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
 import org.springframework.web.method.HandlerMethod;
 
+import java.lang.reflect.Method;
+
 /**
- * 单接口文档定制器（T3.4）。
+ * 单接口文档定制器。
  * <p>
  * 在 SpringDoc 反射出 {@link Operation} 后、最终渲染前执行（{@code Ordered} 取较低优先级，确保最后执行、不覆盖
  * 用户 {@code @Operation} 显式注解）：从 {@link HandlerMethod#getBeanType()} 定位 Controller 元数据，
  * 经 {@link StructureFingerprint} 比对结构指纹并按 {@code mismatch-policy} 裁决实际合并策略，
  * 再由 {@link WebDocMerger} 补齐接口描述、{@code operationId} 与请求参数描述。
  */
-@Configuration
 public class LabzenOperationCustomizer implements OperationCustomizer, Ordered {
 
   private final MetadataRepository repository;
@@ -43,7 +45,7 @@ public class LabzenOperationCustomizer implements OperationCustomizer, Ordered {
   }
 
   @Override
-  public Operation customize(Operation operation, HandlerMethod handlerMethod) {
+  public Operation customize(@Nonnull Operation operation, @Nonnull HandlerMethod handlerMethod) {
     DocMetadata meta = repository.getMetadata(handlerMethod.getBeanType());
     if (meta == null) {
       return operation;
@@ -54,7 +56,7 @@ public class LabzenOperationCustomizer implements OperationCustomizer, Ordered {
     if (effective == MergePolicy.REFLECTION_ONLY) {
       return operation;
     }
-    cn.labzen.web.doc.metadata.OperationDoc opDoc = repository.findOperation(handlerMethod);
+    OperationDoc opDoc = repository.findOperation(handlerMethod);
     if (opDoc == null) {
       return operation;
     }
@@ -67,8 +69,7 @@ public class LabzenOperationCustomizer implements OperationCustomizer, Ordered {
    * 当接口以 {@code FileResult} 作为响应（声明返回类型或可解析元数据指向 {@code FileResult}）时，
    * 将其 200 响应内容标记为二进制流，确保文档口径与文件下载一致。
    */
-  private void applyFileResultIfNeeded(Operation operation, HandlerMethod handlerMethod,
-                                      cn.labzen.web.doc.metadata.OperationDoc opDoc) {
+  private void applyFileResultIfNeeded(Operation operation, HandlerMethod handlerMethod, OperationDoc opDoc) {
     if (!isFileResult(handlerMethod, opDoc)) {
       return;
     }
@@ -91,7 +92,7 @@ public class LabzenOperationCustomizer implements OperationCustomizer, Ordered {
         new MediaType().schema(new Schema().type("string").format("binary")));
   }
 
-  private boolean isFileResult(HandlerMethod handlerMethod, cn.labzen.web.doc.metadata.OperationDoc opDoc) {
+  private boolean isFileResult(HandlerMethod handlerMethod, OperationDoc opDoc) {
     Method method = handlerMethod.getMethod();
     if (method != null && FileResult.class.isAssignableFrom(method.getReturnType())) {
       return true;

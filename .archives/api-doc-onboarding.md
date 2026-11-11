@@ -82,6 +82,9 @@ implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui'
 
 > `merge-policy` / `mismatch-policy` 由 `WebDocMeta` 声明的包路径纳入 labzen 配置注册表读取；
 > 注册表未初始化时 `WebDocProperties` 回退默认值 `MERGE_FILL` / `WARN`（自动装配仍正常进行）。
+>
+> 自动配置类与各 SpringDoc 定制器位于 `cn.labzen.web.doc.spring` 包；配置接口 `WebDocConfiguration` 与组件声明
+> `WebDocMeta` 位于 `cn.labzen.web.doc.meta` 包。
 
 ## 5. 生产暴露策略
 

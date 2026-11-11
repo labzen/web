@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
 /**
- * T3.1 代码级验证：{@link ApiDocMetadataResolver} 读取 {@code @LabzenApiDoc} → 解析 APT 元数据 JSON → 版本校验 → 缓存。
+ * {@link ApiDocMetadataResolver} 读取 {@code @LabzenApiDoc} → 解析 APT 元数据 JSON → 版本校验 → 缓存。
  * <p>
  * 不启动 Spring 上下文（规避 labzen-logger 初始化的环境阻塞，见 api-doc-gotchas），纯反射 + Jackson 验证。
  */

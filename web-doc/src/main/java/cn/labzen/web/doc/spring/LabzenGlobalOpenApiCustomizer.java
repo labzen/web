@@ -1,17 +1,17 @@
-package cn.labzen.web.doc;
+package cn.labzen.web.doc.spring;
 
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.oas.models.responses.ApiResponse;
-
+import jakarta.annotation.Nonnull;
 import org.springdoc.core.customizers.GlobalOpenApiCustomizer;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * 全局 OpenAPI 定制器（T3.5）。
+ * 全局 OpenAPI 定制器。
  * <p>
  * 补齐 labzen 标准响应信封相关结构，确保文档完整：把 {@code Response} 信封依赖的 {@code Meta} /
  * {@code Pagination} / {@code Cache} / {@code Security} 作为命名组件登记（即使未被直接引用也能在
@@ -21,7 +21,7 @@ import java.util.Map;
 public class LabzenGlobalOpenApiCustomizer implements GlobalOpenApiCustomizer {
 
   @Override
-  public void customise(OpenAPI openApi) {
+  public void customise(@Nonnull OpenAPI openApi) {
     Components components = openApi.getComponents();
     if (components == null) {
       components = new Components();

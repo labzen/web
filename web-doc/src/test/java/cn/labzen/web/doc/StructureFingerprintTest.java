@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * T3.2 代码级验证：{@link StructureFingerprint} 运行时反射与元数据 operations 的比对。
+ * {@link StructureFingerprint} 运行时反射与元数据 operations 的比对。
  * 使用带 Spring 映射注解的测试 Controller 类（仅反射，不启动 Spring 上下文）。
  */
 class StructureFingerprintTest {

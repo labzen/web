@@ -2,12 +2,6 @@ package cn.labzen.web.doc.meta;
 
 import cn.labzen.meta.component.DeclaredComponent;
 
-/**
- * web-doc 的 Labzen 组件声明。
- * <p>
- * 使 {@link WebDocConfiguration} 等 {@code @Configured} 接口被纳入配置注册表扫描，
- * 业务应用无需依赖 web-core 也能读取 {@code labzen.yml} 的 {@code web.doc.*} 覆盖项。
- */
 public class WebDocMeta implements DeclaredComponent {
 
   @Override
