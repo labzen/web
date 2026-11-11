@@ -26,7 +26,7 @@ import java.util.Set;
 import com.squareup.javapoet.TypeName;
 
 /**
- * T2.4 类型可达闭包解析器。
+ * 类型可达闭包解析器。
  * <p>
  * 以接口方法的返回类型 / 入参类型为根，递归收集业务 DTO 与枚举（跳过 java.* / javax.* / jakarta.* 等框架类型），
  * 且对 {@code List<MenuDto>} 这类泛型容器跳过容器本身、跟随其类型参数。循环引用由 {@code visited} 收敛。

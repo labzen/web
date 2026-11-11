@@ -76,7 +76,7 @@ public class APTTest {
     Assertions.assertFalse(impl.contains("@RequestBody"), "FORM 模式下不应生成 @RequestBody");
     Assertions.assertFalse(impl.contains("== null ?"), "默认不应生成空请求体兜底表达式");
 
-    // T2.6 验证文档元数据类已生成且内嵌 JSON 常量（由 DocumentProcessor 经 Filer 生成）
+    // 验证文档元数据类已生成且内嵌 JSON 常量（由 DocumentProcessor 经 Filer 生成）
     Optional<JavaFileObject> docMeta = compilation.generatedFiles().stream()
       .filter(f -> f.getName().endsWith("MenuControllerDoc.java"))
       .findFirst();
@@ -88,7 +88,7 @@ public class APTTest {
     Assertions.assertTrue(metaSrc.contains("这里定义了一个快速入口"),
         "文档 JSON 应抽取方法 Javadoc（中文描述）");
 
-    // T2.9 验证标准接口文档目录生效：继承自 StandardController / FileController 且未显式注释的方法
+    // 验证标准接口文档目录生效：继承自 StandardController / FileController 且未显式注释的方法
     // （create / remove 在定义接口中 override 但无 Javadoc；edit / removes / info / find / exports / imports /
     // importTemplate 仅继承）应使用目录中的专业文档，而非空描述。
     Assertions.assertTrue(metaSrc.contains("创建资源"),
@@ -102,7 +102,7 @@ public class APTTest {
     Assertions.assertTrue(metaSrc.contains("GET"), "标准方法应补齐 GET");
     Assertions.assertTrue(metaSrc.contains("DELETE"), "标准方法应补齐 DELETE");
 
-    // T2.6 验证生成的 Impl 已注入 @LabzenApiDoc 元数据类引用
+    // 验证生成的 Impl 已注入 @LabzenApiDoc 元数据类引用
     Assertions.assertTrue(impl.contains("@LabzenApiDoc(MenuControllerDoc.class)"),
         "生成的 Impl 应注入 @LabzenApiDoc 元数据类引用");
 
@@ -204,7 +204,7 @@ public class APTTest {
   }
 
   /**
-   * T3.3：枚举取值与字段校验约束抽取。需将 Controller、DTO、枚举、约束注解同源编译，使 APT 能读取源码
+   * 枚举取值与字段校验约束抽取。需将 Controller、DTO、枚举、约束注解同源编译，使 APT 能读取源码
    * Javadoc 与注解；生成的文档 JSON 应携带 enumValues 与 constraints。
    */
   @Test

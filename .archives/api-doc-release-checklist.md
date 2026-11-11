@@ -1,6 +1,6 @@
 # Labzen Web 文档自动化 · 发布清单
 
-> 对应规划 T4.5。发布前核对模块坐标、第三方版本、兼容矩阵与发布门禁。
+> 发布前核对模块坐标、第三方版本、兼容矩阵与发布门禁。
 
 ## 1. 模块坐标
 
@@ -40,7 +40,7 @@
 - [ ] `web-doc` 产物含 `META-INF/services/cn.labzen.meta.component.DeclaredComponent`，
       且登记 `cn.labzen.web.doc.meta.WebDocMeta`。
 - [ ] 三者（web-api / web-processor / web-doc）版本号一致（同 `revision`）。
-- [ ] 运行 `mvn -pl web-processor,web-doc test` 全绿（web-processor 17 例 / web-doc 40 例）。
+- [x] 运行 `mvn -pl web-processor,web-doc test` 全绿（web-processor 16 例 / web-doc 41 例）。
 - [ ] `springdoc.version`（2.8.0）与目标 Spring Boot 兼容（SpringDoc 2.8 ↔ Boot 3.3+）。
 - [ ] 发布到仓库后，业务方按「接入指南」样例可零配置跑通 `/v3/api-docs`。
 - [ ] 变更元数据 JSON 契约（新增字段）时，同步维护 `ApiDocMetadataResolver` 的

@@ -7,7 +7,7 @@ import javax.annotation.processing.ProcessingEnvironment;
 import javax.lang.model.element.Element;
 
 /**
- * T2.3 Javadoc 抽取器。
+ * Javadoc 抽取器。
  * <p>
  * 基于 JDK 21 的 {@link DocTrees}（{@code DocTrees.instance(processingEnv)}）从源码元素抽取注释正文。
  * 由于 {@code DocTrees.getDocComment(Element)} 在 JDK 23+ 才提供，21 下须经 {@link DocTrees#getPath(Element)}

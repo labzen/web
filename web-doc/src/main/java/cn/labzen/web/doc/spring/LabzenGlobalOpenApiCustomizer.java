@@ -15,8 +15,8 @@ import java.util.Map;
  * <p>
  * 补齐 labzen 标准响应信封相关结构，确保文档完整：把 {@code Response} 信封依赖的 {@code Meta} /
  * {@code Pagination} / {@code Cache} / {@code Security} 作为命名组件登记（即使未被直接引用也能在
- * {@code components.schemas} 中出现），并登记一个描述标准响应信封（{@code code / message / meta / data}）的
- * 全局 200 响应，使未显式声明 200 的接口也有统一口径。
+ * {@code components.schemas} 中出现），并登记一个描述标准响应信封（{@code code / message / value}，
+ * {@code meta} 为可选的附加元信息：分页 / 缓存 / 安全）的全局 200 响应，使未显式声明 200 的接口也有统一口径。
  */
 public class LabzenGlobalOpenApiCustomizer implements GlobalOpenApiCustomizer {
 
@@ -32,7 +32,7 @@ public class LabzenGlobalOpenApiCustomizer implements GlobalOpenApiCustomizer {
     components.addSchemas("Cache", cacheSchema());
     components.addSchemas("Security", securitySchema());
     components.addResponses("200",
-        new ApiResponse().description("标准响应信封：code / message / meta / data"));
+        new ApiResponse().description("标准响应信封：code / message / value（业务数据）；meta 为可选附加元信息（分页 / 缓存 / 安全）"));
   }
 
   private static Schema metaSchema() {

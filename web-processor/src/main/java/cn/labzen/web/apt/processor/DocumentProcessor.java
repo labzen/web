@@ -47,14 +47,14 @@ import java.util.TreeSet;
 import javax.lang.model.util.Types;
 
 /**
- * T2.6 文档生成阶段（优先级 6，位于 EVALUATE_METHODS 之后、CREATIVE 之前）。
+ * 文档生成阶段（优先级 6，位于 EVALUATE_METHODS 之后、CREATIVE 之前）。
  * <p>
  * 对每个 Controller：抽取源码 Javadoc（中文描述）、收集方法返回 / 入参类型并解析类型可达闭包，
  * 生成 {@code <Name>ControllerDoc} 元数据类（实现 {@code ApiDocMetadata}，内嵌 JSON 常量），
  * 并向生成的 Impl 类的 {@code ElementClass} 注解集合中追加 {@code @LabzenApiDoc(<Name>ControllerDoc.class)}，
  * 供运行时 web-doc 模块定位并合并进 OpenAPI。
  * <p>
- * T2.7 异常隔离：单 Controller 文档生成失败仅以 WARNING 记录，不影响其余 Controller 与 APT 主流程。
+ * 异常隔离：单 Controller 文档生成失败仅以 WARNING 记录，不影响其余 Controller 与 APT 主流程。
  */
 public final class DocumentProcessor implements InternalProcessor {
 

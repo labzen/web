@@ -5,7 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * T2.9 标准接口文档目录。
+ * 标准接口文档目录。
  * <p>
  * 覆盖 {@code StandardController} 与 {@code FileController} 的继承方法（开发者通常不注释），
  * 提供专业、详细的标准文档；开发者在定义接口中重声明并写注释时，由 {@link DocumentProcessor} 判定为 override 而让位。

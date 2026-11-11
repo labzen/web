@@ -17,7 +17,7 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
  * </ul>
  * 说明：SpringDoc 2.8 已完成内部重构——旧版 {@code OpenApiBuilder} 单例已更名为 {@code OpenAPIService} /
  * {@code AbstractOpenApiResource} 等，且 {@code ModelConverters} 中央注册单例已移除（见 T0.4）；端点发现仍基于
- * 扫描 {@code RequestMappingHandlerMapping} bean。完整 boot 上下文集成测试见 T3.1。
+ * 扫描 {@code RequestMappingHandlerMapping} bean。完整 boot 上下文集成测试在 web-doc 真实上下文中验证。
  */
 public class ApiDocsMappingConsistencyProbeTest {
 

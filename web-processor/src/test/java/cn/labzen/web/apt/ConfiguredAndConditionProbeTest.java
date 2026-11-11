@@ -1,7 +1,5 @@
 package cn.labzen.web.apt;
 
-import cn.labzen.meta.configuration.annotation.Configured;
-import cn.labzen.web.meta.WebCoreConfiguration;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springdoc.core.converters.ModelConverterRegistrar;
@@ -10,25 +8,15 @@ import org.springdoc.core.customizers.OperationCustomizer;
 /**
  * T0.6 门禁验证：
  * <ol>
- *   <li>{@code @Configured(namespace=web)} 是 web 模块既有的配置来源模式（生产级 {@code WebCoreConfiguration}
- *       已使用），web-doc 直接复用，无需新建配置体系；</li>
  *   <li>SpringDoc 在 classpath 时 {@code @ConditionalOnClass(OperationCustomizer.class)} 成立，web-doc 据此零侵入装配；</li>
  *   <li>元数据 {@code schemaVersion} 与当前支持版本的降级分支逻辑可用。</li>
  * </ol>
  * <p>
- * 注：{@code @Configured} 接口的运行时读取依赖 labzen 配置注册表，该注册表仅在真实应用启动（Spring 上下文）
- * 时初始化；裸测试环境调用 {@code Labzens.configurationWith(...)} 会报「未知的配置接口」。完整运行时读取在 T3.1
- * （web-doc 真实上下文）验证。
+ * 注：{@code @Configured(namespace=web)} 的命名空间模式由 web-core 经 labzen meta 处理器生成配置接口，
+ * 其运行时读取依赖 labzen 配置注册表（仅真实应用启动即 Spring 上下文时初始化），不在 web-processor 测试编译
+ * 范围内；该模式的成立性由 web-core 自身的生成与 {@code WebCoreConfigurationStub} 覆盖。
  */
 public class ConfiguredAndConditionProbeTest {
-
-  @Test
-  public void configuredNamespaceWebIsEstablishedPattern() {
-    Assertions.assertTrue(WebCoreConfiguration.class.isAnnotationPresent(Configured.class),
-        "生产级 WebCoreConfiguration 使用 @Configured，证明 namespace=web 是既有配置来源");
-    Assertions.assertEquals("web",
-        WebCoreConfiguration.class.getAnnotation(Configured.class).namespace());
-  }
 
   @Test
   public void springdocPresenceEnablesConditionalOnClass() throws Exception {

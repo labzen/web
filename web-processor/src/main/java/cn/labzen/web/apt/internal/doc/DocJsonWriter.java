@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * T2.5 文档 JSON 写入器。
+ * 文档 JSON 写入器。
  * <p>
  * 将 {@link ControllerDoc} 手写序列化为紧凑 JSON 文本（不依赖 Jackson，避免与业务序列化纠缠），并对值做
  * {@link JsonEscape} 转义。生成的 JSON 如需分片（单常量 &lt; 60KB），{@link #chunkRawJson} 在确保不切断转义序列
