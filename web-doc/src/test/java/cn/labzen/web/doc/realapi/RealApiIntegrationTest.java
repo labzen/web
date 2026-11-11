@@ -40,8 +40,10 @@ class RealApiIntegrationTest {
     assertThat(docs, containsString("单价（单位：分）"));
     // C1：枚举释义
     assertThat(docs, containsString("可选值：ON_SALE：上架；OFF_SHELF：下架"));
-    // C2：响应信封以 value 承载业务数据（全局 200 信封描述口径）
-    assertThat(docs, containsString("value（业务数据）"));
+    // C2：响应信封以 value 承载业务数据（Result 返回经信封合成呈现 code/message/value）
+    assertThat(docs, containsString("\"value\""));
+    assertThat(docs, containsString("\"code\""));
+    assertThat(docs, containsString("\"message\""));
     // C2：文件下载接口 200 响应为二进制流
     assertThat(docs, containsString("application/octet-stream"));
     assertThat(docs, containsString("\"format\":\"binary\""));
