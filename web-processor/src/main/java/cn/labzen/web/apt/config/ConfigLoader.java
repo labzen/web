@@ -1,24 +1,20 @@
 package cn.labzen.web.apt.config;
 
-import cn.labzen.web.apt.LabzenWebProcessor;
-
-import javax.annotation.processing.Filer;
-import javax.tools.FileObject;
-import javax.tools.StandardLocation;
+import javax.annotation.processing.ProcessingEnvironment;
+import javax.tools.Diagnostic;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.URI;
-import java.nio.file.Paths;
 import java.util.Properties;
 
-import static cn.labzen.web.apt.definition.JUnitConstants.JUNIT_OUTPUT_DIR;
+import static cn.labzen.web.apt.definition.ProcessorOptions.CONFIG_DIR;
 
 /**
  * APT 处理器配置加载器
  * <p>
- * 负责从文件系统加载 labzen.web.config 配置文件。
- * 配置加载顺序为：模块级配置 -> 项目根配置（后者仅补充前者未设置的项）。
+ * 从 {@code labzen.web.config} 读取配置：模块级配置优先，项目根配置仅补充未设置的项。
+ * 配置目录由 {@code -Alabzen.web.config=<dir>} 指定；未指定时从当前工作目录向上查找 pom.xml 定位。
+ * 加载过程只做文件系统读取，不访问 Filer、Elements 或 Types，可在首个处理轮次安全执行。
  */
 public final class ConfigLoader {
 
@@ -29,84 +25,67 @@ public final class ConfigLoader {
 
   /**
    * 加载配置文件
-   * <p>
-   * 加载顺序：
-   * 1. 先加载当前模块根目录的 labzen.web.config
-   * 2. 再加载 Maven 根目录的 labzen.web.config（仅补充未设置的项）
    *
-   * @param filer 文件写入器，用于探测当前模块路径
-   * @return 配置对象
+   * @param processingEnv 注解处理环境，用于读取 -A 参数与输出诊断
+   * @return 配置对象，读取失败时返回仅含默认值的配置
    */
-  public static Config load(Filer filer) {
+  public static Config load(ProcessingEnvironment processingEnv) {
     var merged = new Properties();
 
-    var moduleDir = findModuleRootDir(filer);
-    var moduleConfig = new File(moduleDir, CONFIG_FILE_NAME);
-    if (moduleConfig.exists()) {
-      try (InputStream is = moduleConfig.toURI().toURL().openStream()) {
-        merged.load(is);
-      } catch (IOException e) {
-        LabzenWebProcessor.getContext()
-                          .messaging()
-                          .error("Failed to load module config: " + moduleConfig.getAbsolutePath());
-      }
-    }
+    var moduleDir = findModuleRootDir(processingEnv);
+    loadInto(merged, new File(moduleDir, CONFIG_FILE_NAME), processingEnv);
 
     var rootDir = findMavenRootDir(moduleDir);
     if (!rootDir.equals(moduleDir)) {
-      var rootConfig = new File(rootDir, CONFIG_FILE_NAME);
-      if (rootConfig.exists()) {
-        var rootProps = new Properties();
-        try (InputStream is = rootConfig.toURI().toURL().openStream()) {
-          rootProps.load(is);
-          for (var entry : rootProps.entrySet()) {
-            merged.putIfAbsent(entry.getKey(), entry.getValue());
-          }
-        } catch (IOException e) {
-          throw new RuntimeException("Failed to load root config: " + rootConfig.getAbsolutePath(), e);
-        }
+      var rootProps = new Properties();
+      if (loadInto(rootProps, new File(rootDir, CONFIG_FILE_NAME), processingEnv)) {
+        rootProps.forEach((key, value) -> merged.putIfAbsent(key, value));
       }
     }
 
     return new Config(merged);
   }
 
+  private static boolean loadInto(Properties target, File configFile, ProcessingEnvironment processingEnv) {
+    if (!configFile.isFile()) {
+      return false;
+    }
+    try (InputStream is = configFile.toURI().toURL().openStream()) {
+      target.load(is);
+      return true;
+    } catch (IOException e) {
+      processingEnv.getMessager().printMessage(Diagnostic.Kind.WARNING,
+          "Labzen web processor: 无法读取配置 " + configFile.getAbsolutePath() + "：" + e.getMessage());
+      return false;
+    }
+  }
+
   /**
-   * 查找当前模块的根目录
+   * 定位模块根目录
    * <p>
-   * 通过 Filer 创建探测文件来获取当前编译输出路径，
-   * 然后向上遍历查找包含 pom.xml 的目录作为模块根目录。
-   * 兼容 JUnit 测试环境。
-   *
-   * @param filer 文件写入器
-   * @return 模块根目录
+   * 优先使用 -A 参数指定的目录；否则从当前工作目录向上查找最近的含 pom.xml 的目录，
+   * 找不到时回退到当前工作目录。
    */
-  private static File findModuleRootDir(Filer filer) {
-    // 这里兼容一下JUNIT环境
-    String outputTarget = System.getProperty(JUNIT_OUTPUT_DIR, "");
-    URI resource;
-    if (outputTarget.trim().isEmpty()) {
-      try {
-        // ___probe___为虚拟文件名，不会真正写内容
-        FileObject probe = filer.createResource(StandardLocation.CLASS_OUTPUT, "", "___probe___");
-        resource = probe.toUri();
-      } catch (IOException e) {
-        throw new RuntimeException("Failed to create probe resource", e);
+  private static File findModuleRootDir(ProcessingEnvironment processingEnv) {
+    String configured = processingEnv.getOptions().get(CONFIG_DIR);
+    if (configured != null && !configured.isBlank()) {
+      File dir = new File(configured).getAbsoluteFile();
+      if (dir.isDirectory()) {
+        return dir;
       }
-    } else {
-      resource = Paths.get(System.getProperty("buildDir", "target/classes")).toUri();
+      File parent = dir.getParentFile();
+      return parent != null ? parent : new File(System.getProperty("user.dir", ".")).getAbsoluteFile();
     }
 
-    var currentDir = new File(resource).getParentFile();
-    while (currentDir != null) {
-      var pomFile = new File(currentDir, "pom.xml");
-      if (pomFile.exists()) {
-        return currentDir;
+    File workingDir = new File(System.getProperty("user.dir", ".")).getAbsoluteFile();
+    File current = workingDir;
+    while (current != null) {
+      if (new File(current, "pom.xml").isFile()) {
+        return current;
       }
-      currentDir = currentDir.getParentFile();
+      current = current.getParentFile();
     }
-
-    throw new IllegalStateException("无法找到当前模块根目录（无 pom.xml）");
+    return workingDir;
   }
 
   /**

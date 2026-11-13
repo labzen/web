@@ -2,6 +2,7 @@ package cn.labzen.web.apt.internal;
 
 import cn.labzen.tool.util.Strings;
 import cn.labzen.web.apt.LabzenWebProcessor;
+import cn.labzen.web.apt.internal.context.AnnotationProcessorContext;
 import cn.labzen.web.apt.internal.element.*;
 import com.google.common.collect.Maps;
 import com.squareup.javapoet.*;
@@ -30,6 +31,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static cn.labzen.web.apt.definition.JUnitConstants.JUNIT_OUTPUT_DIR;
+import static cn.labzen.web.apt.definition.ProcessorOptions.DUMP_SOURCE;
 
 /**
  * JavaPoet 代码生成器
@@ -333,7 +335,9 @@ public final class ClassCreator {
    * 通过编译参数 {@code -Alabzen.web.processor.dump=true} 启用。
    */
   private void dumpSourceIfEnabled(String source) {
-    if (!"true".equals(System.getProperty("labzen.web.processor.dump", ""))) {
+    AnnotationProcessorContext apc = LabzenWebProcessor.getContext();
+    if (apc == null || apc.processingEnv() == null
+        || !Boolean.parseBoolean(apc.processingEnv().getOptions().getOrDefault(DUMP_SOURCE, "false"))) {
       return;
     }
     try {

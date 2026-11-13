@@ -281,4 +281,9 @@ public final class MetadataGenerateProcessor implements InternalProcessor {
   public int priority() {
     return PRIORITY_METADATA;
   }
+
+  @Override
+  public void reset() {
+    processedControllers.clear();
+  }
 }

@@ -29,6 +29,8 @@ import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
 import javax.tools.JavaFileObject;
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -112,8 +114,10 @@ public final class DocumentProcessor implements InternalProcessor {
       generateMetadataClass(apc.filer(), root, source, json, metaName);
       addAnnotation(root, root.getPkg(), metaName);
     } catch (Throwable t) {
+      StringWriter stacktrace = new StringWriter();
+      t.printStackTrace(new PrintWriter(stacktrace));
       messaging.warning("文档元数据生成失败（Controller=" + (source == null ? "?" : source.getSimpleName())
-          + "），已跳过：" + t.getMessage());
+          + "），已跳过：" + stacktrace.toString().replace(System.lineSeparator(), "  "));
     }
   }
 

@@ -90,10 +90,11 @@ public final class EvaluateMethodsProcessor implements InternalProcessor {
    * @param source 接口类型元素
    */
   private void collectMethods(TypeElement source) {
+    TypeMirror ancestor = context.getAncestorControllerType();
     List<? extends TypeMirror> directSupertypes = context.getApc().types().directSupertypes(source.asType());
     directSupertypes.forEach(superType -> {
       // 如果controller的父类型不是LabzenController及其子接口，则不处理
-      boolean supportInterface = context.getApc().types().isAssignable(superType, context.getAncestorControllerType());
+      boolean supportInterface = ancestor != null && context.getApc().types().isAssignable(superType, ancestor);
       if (!supportInterface) {
         return;
       }
@@ -494,5 +495,14 @@ public final class EvaluateMethodsProcessor implements InternalProcessor {
   @Override
   public int priority() {
     return PRIORITY_EVALUATE_METHODS;
+  }
+
+  @Override
+  public void reset() {
+    parsedMethods.clear();
+    context = null;
+    sourceType = null;
+    elementClass = null;
+    evaluators = null;
   }
 }

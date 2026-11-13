@@ -28,4 +28,10 @@ public sealed interface InternalProcessor permits CreativeProcessor,
    * 该值最高优先级为最小的数字，最低优先级为最大数字；按照最高到最低的顺序调用处理器
    */
   int priority();
+
+  /**
+   * 编译收尾时释放实例内累积的状态，供增量编译复用处理器实例前调用
+   */
+  default void reset() {
+  }
 }

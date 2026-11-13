@@ -6,10 +6,11 @@ import cn.labzen.web.apt.internal.MessagingDelegator;
 import cn.labzen.web.apt.internal.context.AnnotationProcessorContext;
 import cn.labzen.web.apt.internal.context.ControllerContext;
 import cn.labzen.web.apt.processor.InternalProcessor;
-import com.google.auto.service.AutoService;
-import com.google.common.collect.Sets;
 
-import javax.annotation.processing.*;
+import javax.annotation.processing.AbstractProcessor;
+import javax.annotation.processing.ProcessingEnvironment;
+import javax.annotation.processing.RoundEnvironment;
+import javax.annotation.processing.SupportedAnnotationTypes;
 import javax.lang.model.SourceVersion;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
@@ -18,35 +19,46 @@ import javax.lang.model.util.ElementKindVisitor14;
 import javax.tools.Diagnostic;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.ServiceLoader;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
+import static cn.labzen.web.apt.definition.ProcessorOptions.CONFIG_DIR;
+import static cn.labzen.web.apt.definition.ProcessorOptions.DUMP_SOURCE;
 import static cn.labzen.web.apt.definition.TypeNames.APT_ANNOTATION_LABZEN_CONTROLLER;
 
 /**
- * Labzen Web 注解处理器
+ * Labzen Web 注解处理器。
  * <p>
- * 负责扫描所有标注了 @LabzenController 注解的接口，并生成对应的 Controller 实现类。
- * 处理流程分为多个阶段：准备、读取源码、读取注解、评价字段、评价方法、生成代码。
+ * 通过 {@code META-INF/services/javax.annotation.processing.Processor} 注册，扫描标注了
+ * {@code @LabzenController} 的接口，生成 Controller 实现类、文档元数据与运行时元数据。
+ * <p>
+ * 生命周期约束：
+ * <ul>
+ *   <li>{@code init} 只保存编译环境，不访问 Filer、Elements 或 Types；</li>
+ *   <li>上下文在首个处理轮次建立，最后一轮结束时释放，进程内编译复用线程时不会残留；</li>
+ *   <li>跨轮只保留类型全限定名，元素在对应轮次重新解析；</li>
+ *   <li>不声明已处理任何注解，保证 Lombok 等修改 AST 的处理器完整执行。</li>
+ * </ul>
  */
-@SupportedSourceVersion(SourceVersion.RELEASE_21)
 @SupportedAnnotationTypes(APT_ANNOTATION_LABZEN_CONTROLLER)
-// 真邪了门儿了，最朴实的方式javax.annotation.processing.Processor文件，编译会报错，用这个注解自动生成SPI文件就没事儿，MLGB！
-@AutoService(Processor.class)
 public class LabzenWebProcessor extends AbstractProcessor {
 
   private static final Comparator<InternalProcessor> PROCESSOR_COMPARATOR = Comparator.comparing(InternalProcessor::priority);
 
-  // 全局静态可访问的 AnnotationProcessorContext，使用 ThreadLocal 确保线程安全
+  // 静态访问点，生命周期由 ensureContext / finish 限定在单次编译内
   private static final ThreadLocal<AnnotationProcessorContext> CONTEXT_HOLDER = new ThreadLocal<>();
-  private final Set<TypeElement> processedControllers = Sets.newConcurrentHashSet();
-  private final Set<DeferredController> deferredControllers = Sets.newConcurrentHashSet();
+  private final Set<String> processedControllers = ConcurrentHashMap.newKeySet();
+  private final Set<DeferredController> deferredControllers = ConcurrentHashMap.newKeySet();
   private volatile List<InternalProcessor> cachedProcessors;
 
   /**
-   * 获取当前线程的 AnnotationProcessorContext
+   * 获取当前编译线程的注解处理器上下文
    *
    * @return 当前线程的注解处理器上下文
    */
@@ -57,56 +69,80 @@ public class LabzenWebProcessor extends AbstractProcessor {
   @Override
   public synchronized void init(ProcessingEnvironment processingEnv) {
     super.init(processingEnv);
+  }
 
-    Config config = ConfigLoader.load(processingEnv.getFiler());
+  @Override
+  public Set<String> getSupportedOptions() {
+    return Set.of(CONFIG_DIR, DUMP_SOURCE);
+  }
 
+  @Override
+  public SourceVersion getSupportedSourceVersion() {
+    return SourceVersion.latestSupported();
+  }
+
+  /**
+   * 处理注解的主入口
+   * <p>
+   * 处理顺序：重试上一轮延迟的控制器 → 处理当前轮次发现的控制器 → 最后一轮报告失败并释放状态。
+   * 返回 {@code false}，不声明已处理任何注解。
+   *
+   * @param annotations 被注解的类型元素集合
+   * @param roundEnv    当前编译轮次的环境
+   * @return false
+   */
+  @Override
+  public boolean process(Set<? extends TypeElement> annotations, RoundEnvironment roundEnv) {
+    ensureContext();
+    if (roundEnv.processingOver()) {
+      finish();
+      return false;
+    }
+
+    List<ControllerContext> deferredControllerContexts = getAndResetDeferredControllers();
+    deferredControllerContexts.forEach(this::processEachController);
+
+    List<ControllerContext> controllerContexts = getControllers(annotations, roundEnv);
+    controllerContexts.forEach(this::processEachController);
+    return false;
+  }
+
+  /**
+   * 编译收尾：报告无法实现的控制器，并释放本次编译累积的全部状态
+   */
+  private void finish() {
+    if (!deferredControllers.isEmpty()) {
+      outputFailedControllers();
+    }
+    processedControllers.clear();
+    deferredControllers.clear();
+    List<InternalProcessor> processors = cachedProcessors;
+    if (processors != null) {
+      processors.forEach(InternalProcessor::reset);
+      cachedProcessors = null;
+    }
+    CONTEXT_HOLDER.remove();
+  }
+
+  /**
+   * 建立仅属于当前编译环境的上下文
+   * <p>
+   * 编译环境变化时重建，进程内编译复用线程时不会沿用上一次的 Elements / Types / Filer。
+   */
+  private void ensureContext() {
+    AnnotationProcessorContext current = CONTEXT_HOLDER.get();
+    if (current != null && current.processingEnv() == processingEnv) {
+      return;
+    }
+
+    Config config = ConfigLoader.load(processingEnv);
     AnnotationProcessorContext context = new AnnotationProcessorContext(processingEnv.getElementUtils(),
         processingEnv.getTypeUtils(),
         new MessagingDelegator(processingEnv.getMessager()),
         processingEnv.getFiler(),
         config,
         processingEnv);
-
-    // 设置全局静态访问的上下文
     CONTEXT_HOLDER.set(context);
-  }
-
-  /**
-   * 处理注解的主入口
-   * <p>
-   * 核心处理逻辑：
-   * <ul>
-   *   <li>1. 先处理上一轮延迟的控制器（可能是因为依赖项尚未编译）</li>
-   *   <li>2. 处理当前轮次发现的控制器</li>
-   *   <li>3. 编译结束时输出失败的控制警告</li>
-   * </ul>
-   *
-   * @param annotations 被注解的类型元素集合
-   * @param roundEnv    当前编译轮次的环境
-   * @return 是否声明已处理该注解，true 表示该注解已被此处理器处理
-   */
-  @Override
-  public boolean process(Set<? extends TypeElement> annotations, RoundEnvironment roundEnv) {
-    if (!roundEnv.processingOver()) {
-      List<ControllerContext> deferredControllerContexts = getAndResetDeferredControllers();
-      deferredControllerContexts.forEach(this::processEachController);
-
-      List<ControllerContext> controllerContexts = getControllers(annotations, roundEnv);
-      controllerContexts.forEach(this::processEachController);
-    } else {
-      if (!deferredControllers.isEmpty()) {
-        outputFailedControllers();
-      }
-      // 清理本轮编译的累积状态，为下一次增量编译做准备
-      // Eclipse JDT APT 会复用处理器实例，不清理会导致增量编译时跳过已修改的 Controller
-      processedControllers.clear();
-      deferredControllers.clear();
-      // 清理缓存的处理器列表，确保下一次编译（尤其是 ECJ 增量编译复用处理器实例时）
-      // 使用全新的 InternalProcessor 实例，避免跨编译轮次的残留状态
-      cachedProcessors = null;
-    }
-
-    return true;
   }
 
   /**
@@ -115,27 +151,40 @@ public class LabzenWebProcessor extends AbstractProcessor {
    * 此时控制器已耗尽所有重试机会，属于真正的编译错误，使用 ERROR 级别
    */
   private void outputFailedControllers() {
-    deferredControllers.forEach(deferred -> {
-      TypeElement deferredElement = getContext().elements().getTypeElement(deferred.element().getQualifiedName());
-      getContext().messaging().error("LabzenWebProcessor: 无法实现 Controller " + deferredElement.getQualifiedName());
-    });
+    deferredControllers.forEach(deferred -> getContext().messaging()
+        .error("LabzenWebProcessor: 无法实现 Controller " + deferred.qualifiedName()));
   }
 
   /**
    * 获取并重置上一轮延迟的控制器上下文列表
    * <p>
-   * 只重试尚未耗尽重试次数的控制器
+   * 只重试尚未耗尽重试次数的控制器，元素在当前轮次重新解析；
+   * 暂时解析不到的控制器保留在队列中等待下一轮。
    *
    * @return 延迟控制器的上下文列表
    */
   private List<ControllerContext> getAndResetDeferredControllers() {
-    List<ControllerContext> result = deferredControllers.stream()
-                                                        .filter(DeferredController::canRetry)
-                                                        .map(controller -> new ControllerContext(controller.element()))
-                                                        .toList();
-    // 仅移除可重试的控制器，不可重试的保留到 processingOver 阶段报告错误
-    deferredControllers.removeIf(DeferredController::canRetry);
+    List<ControllerContext> result = new ArrayList<>();
+    Set<DeferredController> resolved = new HashSet<>();
+    for (DeferredController deferred : deferredControllers) {
+      if (!deferred.canRetry()) {
+        continue;
+      }
+      TypeElement element = resolveController(deferred.qualifiedName());
+      if (element != null) {
+        result.add(new ControllerContext(element));
+        resolved.add(deferred);
+      }
+    }
+    deferredControllers.removeAll(resolved);
     return result;
+  }
+
+  /**
+   * 在当前轮次重新解析控制器类型元素
+   */
+  private TypeElement resolveController(String qualifiedName) {
+    return getContext().elements().getTypeElement(qualifiedName);
   }
 
   /**
@@ -151,6 +200,7 @@ public class LabzenWebProcessor extends AbstractProcessor {
                       .flatMap(annotation -> roundEnv.getElementsAnnotatedWith(annotation)
                                                      .stream()
                                                      .map(this::asTypeElement)
+                                                     .filter(Objects::nonNull)
                                                      .map(ControllerContext::new))
                       .toList();
   }
@@ -164,7 +214,9 @@ public class LabzenWebProcessor extends AbstractProcessor {
    * @param context 控制器上下文
    */
   private void processEachController(ControllerContext context) {
-    if (processedControllers.contains(context.getSource())) {
+    TypeElement source = context.getSource();
+    String qualifiedName = source.getQualifiedName().toString();
+    if (processedControllers.contains(qualifiedName)) {
       return;
     }
 
@@ -174,35 +226,33 @@ public class LabzenWebProcessor extends AbstractProcessor {
         processor.process(context);
       }
 
-      processedControllers.add(context.getSource());
+      processedControllers.add(qualifiedName);
       getContext().messaging()
-                  .info("Labzen web processor -     process success controller: " +
-                        context.getSource().getQualifiedName());
+                  .info("Labzen web processor -     process success controller: " + qualifiedName);
     } catch (Throwable e) {
-      // 延迟处理：将控制器加入重试队列，使用 WARNING 而非 ERROR
-      // 关键：如果在此处报告 ERROR，ECJ（Eclipse 编译器）会进入"proceed on error"模式，
-      // 导致同一编译批次中其他无关类（如使用跨模块 static import 的类）也无法解析依赖，
-      // 最终生成 throw new Error("Unresolved compilation problem: ...") 的占位字节码。
-      // 改为 WARNING 后，控制器仍会被延迟重试，只有重试耗尽后才在 outputFailedControllers 中报告 ERROR。
-      DeferredController existing = findDeferredController(context.getSource());
+      // 延迟处理：以 WARNING 记录并进入重试队列，重试耗尽后在 outputFailedControllers 中报告 ERROR。
+      // ECJ 遇到 ERROR 会进入 "proceed on error" 模式，生成 Unresolved compilation problem 占位字节码。
+      DeferredController existing = findDeferredController(qualifiedName);
       DeferredController deferred = existing !=
-                                    null ? existing.incrementRetry() : new DeferredController(context.getSource());
+                                    null ? existing.incrementRetry() : new DeferredController(qualifiedName);
       if (existing != null) {
         deferredControllers.remove(existing);
       }
       deferredControllers.add(deferred);
-      handleUncaughtError(context.getSource(), e, deferred.canRetry());
+      handleUncaughtError(source, e, deferred.canRetry());
       getContext().messaging()
-                  .info("Labzen web processor -     process failed controller: " +
-                        context.getSource().getQualifiedName());
+                  .info("Labzen web processor -     process failed controller: " + qualifiedName);
     }
   }
 
   /**
    * 在延迟队列中查找指定的控制器
    */
-  private DeferredController findDeferredController(TypeElement source) {
-    return deferredControllers.stream().filter(dc -> dc.element().equals(source)).findFirst().orElse(null);
+  private DeferredController findDeferredController(String qualifiedName) {
+    return deferredControllers.stream()
+                              .filter(dc -> dc.qualifiedName().equals(qualifiedName))
+                              .findFirst()
+                              .orElse(null);
   }
 
   /**

@@ -76,51 +76,92 @@ ECJ 和 IntelliJ 编译器在默认配置下，遇到编译错误不会中止整
 
 一个问题源头的 stub 会级联污染整个编译产物。
 
-## 解决方案
+## 消费方编译配置
 
-### Maven 命令行编译
+### 1. 显式声明注解处理器顺序（首要措施）
 
-在项目 `parent/pom.xml` 的 `maven-compiler-plugin` 配置中加入：
+在项目 `parent/pom.xml` 的 `maven-compiler-plugin` 中通过 `annotationProcessorPaths` 声明处理器。
+其声明顺序即 javac 的处理器发现顺序，Lombok 必须排在 `web-processor` 之前：
 
 ```xml
 <plugin>
-    <groupId>org.apache.maven.plugins</groupId>
-    <artifactId>maven-compiler-plugin</artifactId>
-    <configuration>
-        <forceLegacyJavacApi>true</forceLegacyJavacApi>
-        <compilerId>javac</compilerId>
-        <!-- 其他配置保持不变 -->
-        <parameters>true</parameters>
-        ...
-    </configuration>
+  <groupId>org.apache.maven.plugins</groupId>
+  <artifactId>maven-compiler-plugin</artifactId>
+  <configuration>
+    <compilerId>javac</compilerId>
+    <parameters>true</parameters>
+    <annotationProcessorPaths>
+      <path>
+        <groupId>org.projectlombok</groupId>
+        <artifactId>lombok</artifactId>
+        <version>${lombok.version}</version>
+      </path>
+      <!-- 使用 MapStruct 时，binding 排在 MapStruct 之前 -->
+      <path>
+        <groupId>org.projectlombok</groupId>
+        <artifactId>lombok-mapstruct-binding</artifactId>
+        <version>${lombok-mapstruct-binding.version}</version>
+      </path>
+      <path>
+        <groupId>org.mapstruct</groupId>
+        <artifactId>mapstruct-processor</artifactId>
+        <version>${mapstruct.version}</version>
+      </path>
+      <path>
+        <groupId>cn.labzen</groupId>
+        <artifactId>web-processor</artifactId>
+        <version>${labzen.web.version}</version>
+      </path>
+    </annotationProcessorPaths>
+  </configuration>
 </plugin>
 ```
 
-- `forceLegacyJavacApi`：强制使用 javax.tools.JavaCompiler API（javac）
-- `compilerId`：指定编译器实现为 javac
+`annotationProcessorPaths` 隔离处理器 classpath，业务方运行期依赖中不会混入 `web-processor`
+及其编译期依赖；显式顺序保证 Lombok 完成 AST 变换后，`web-processor` 才解析业务类型符号。
 
-### IntelliJ IDEA 配置
+### 2. IntelliJ IDEA 配置
 
 `Settings → Build, Execution, Deployment → Compiler → Java Compiler`
 
-- **Use compiler**: 选择 `Javac`（而非 `Eclipse` 或默认选项）
+- **Use compiler**：选择 `Javac`
+- 使用 `Delegate build to Maven` 时，处理器顺序以 `annotationProcessorPaths` 的声明顺序为准
 
-### Eclipse IDE 配置
+### 3. Eclipse IDE 配置
 
-由于 web-processor 与 ECJ 不兼容，建议使用 Eclipse 的项目转换为 Maven 运行方式：
-- `Run → Run Configurations → Maven Build`，执行 `compile` 目标
+ECJ 与 web-processor 不兼容，使用 `Run → Run Configurations → Maven Build` 执行 `compile` 目标。
+
+### 4. 兜底手段：forceLegacyJavacApi
+
+构建链无法使用 `annotationProcessorPaths` 时，可在 `maven-compiler-plugin` 中加入：
+
+```xml
+<forceLegacyJavacApi>true</forceLegacyJavacApi>
+```
+
+该参数让 maven-compiler-plugin 绕开 JSR-199 `JavacTask` 的进程内编译入口，改用
+`com.sun.tools.javac.Main`。它只作用于 Maven 发起的编译（含 IDEA 委托给 Maven 的构建），
+不影响 IDEA JPS 自身的编译器。legacy 入口经 plexus 捕获诊断流，部分编译警告不会显示，
+排查其它问题时缺少线索，因此仅作为兜底。
+
+### 5. 编译参数
+
+| 参数 | 作用 |
+|------|------|
+| `-Alabzen.web.config=<dir>` | 指定 `labzen.web.config` 所在目录；未指定时从当前工作目录向上查找含 `pom.xml` 的模块根与项目根 |
+| `-Alabzen.web.processor.dump=true` | 把生成的源码副本写入 `target/labzen-dump/`，便于排查 |
 
 ## 注意事项
 
-1. **不影响命令行编译**：`mvn compile` 默认使用 javac，无需额外配置。若看到 ECJ 相关配置，
-   请确保已按上述方案覆盖。
-
-2. **CI/CD 环境**：根据 CI 环境使用的 JDK 不同，可能已有默认编译器设置，建议显式配置以确保一致性。
-
-3. **不影响运行时**：此配置仅影响编译阶段，对项目运行时行为无任何影响。
-
-4. **新版本 JDK 兼容性**：JDK 23+ 可能移除旧版 javac API，届时 `forceLegacyJavacApi`
-   可能需要调整。建议跟踪 Maven Compiler Plugin 的最新文档。
+1. `web-processor` 通过标准 `META-INF/services/javax.annotation.processing.Processor` 注册，
+   processor path 上只增加 `LabzenWebProcessor` 一个处理器。
+2. 处理器不声明已处理任何注解，不占用 Lombok、MapStruct 的注解轮次；`init` 阶段不访问
+   Filer、Elements 或 Types，跨轮只保留类型全限定名。
+3. 生成代码会穿过 Service 层引用业务 DTO，DTO 上的 Lombok 增强产物必须在解析前就绪，
+   因此处理器顺序与 javac 编译器选择都是必要条件。
+4. `mvn compile` 命令行默认使用 javac，仍需要 `annotationProcessorPaths` 固定处理器顺序。
+5. 此配置仅影响编译阶段，对运行时行为无影响。
+6. JDK 23+ 可能移除旧版 javac API，`forceLegacyJavacApi` 需跟踪 Maven Compiler Plugin 的兼容性说明。
 
 ## 历史记录
 
