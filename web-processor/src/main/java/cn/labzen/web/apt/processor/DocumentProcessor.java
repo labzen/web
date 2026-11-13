@@ -130,8 +130,8 @@ public final class DocumentProcessor implements InternalProcessor {
     String httpMethod;
     Map<String, String> paramDocs;
     if (methodElement != null && isNotBlank(developerDoc)) {
-      // 开发者在定义接口中重声明并写注释 → 视为显式 override，目录让位
-      summary = "";
+      // 开发者在定义接口中重声明并写注释 → 注释首句作为标题，全文作为说明
+      summary = summaryOf(developerDoc);
       description = developerDoc;
       httpMethod = httpMethodOf(methodElement);
       paramDocs = Collections.emptyMap();
@@ -157,6 +157,26 @@ public final class DocumentProcessor implements InternalProcessor {
     }
     return new OperationDoc(name, summary, description, httpMethod,
         method.getReturnType().toString(), parameters);
+  }
+
+  /**
+   * 取注释首句作为接口标题：中英文句末标点断句，无标点时取全文，超长时截断
+   */
+  static String summaryOf(String doc) {
+    String text = doc.trim();
+    int end = text.length();
+    for (int i = 0; i < text.length(); i++) {
+      char c = text.charAt(i);
+      boolean chineseStop = c == '。' || c == '；' || c == '！' || c == '？';
+      boolean englishStop = (c == '!' || c == '?')
+          || (c == '.' && (i + 1 == text.length() || Character.isWhitespace(text.charAt(i + 1))));
+      if (chineseStop || englishStop) {
+        end = i + 1;
+        break;
+      }
+    }
+    String summary = text.substring(0, end).trim();
+    return summary.length() > 80 ? summary.substring(0, 80) + "…" : summary;
   }
 
   /**

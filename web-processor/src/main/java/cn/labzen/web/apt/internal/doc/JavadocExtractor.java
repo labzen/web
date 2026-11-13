@@ -11,8 +11,7 @@ import javax.lang.model.element.Element;
  * <p>
  * 基于 JDK 21 的 {@link DocTrees}（{@code DocTrees.instance(processingEnv)}）从源码元素抽取注释正文。
  * 由于 {@code DocTrees.getDocComment(Element)} 在 JDK 23+ 才提供，21 下须经 {@link DocTrees#getPath(Element)}
- * → {@link DocTrees#getDocComment(TreePath)} 获取。抽取后做轻量清洗：去除每行前导 {@code *}、多余空白，
- * 保留中文描述文本（HTML 标签的深度清洗在后续迭代完善）。
+ * → {@link DocTrees#getDocComment(TreePath)} 获取。抽取后把行首标记、块标签、内联标签与 HTML 标记转成纯文本。
  */
 public final class JavadocExtractor {
 
@@ -23,7 +22,7 @@ public final class JavadocExtractor {
   }
 
   /**
-   * 抽取元素（Controller 接口 / 方法 / 字段）的 Javadoc 描述；无注释时返回空字符串。
+   * 抽取元素（Controller 接口 / 方法 / 字段 / 枚举常量）的 Javadoc 描述；无注释时返回空字符串。
    */
   public String extract(Element element) {
     if (element == null) {
@@ -38,23 +37,47 @@ public final class JavadocExtractor {
   }
 
   /**
-   * 轻量清洗：按行去除前导 {@code *} 与空白，过滤空行后合并为单行（保留原换行语义以空格替代）。
+   * 清洗注释：去行首标记、跳过块标签行、把内联标签与 HTML 标记转为纯文本，合并为单行。
    */
-  private static String clean(String raw) {
+  static String clean(String raw) {
     StringBuilder sb = new StringBuilder();
     for (String line : raw.split("\n", -1)) {
       String trimmed = line.trim();
       if (trimmed.startsWith("*")) {
         trimmed = trimmed.substring(1).trim();
       }
-      if (trimmed.isEmpty()) {
+      if (trimmed.isEmpty() || isBlockTag(trimmed)) {
         continue;
       }
-      if (sb.length() > 0) {
-        sb.append(' ');
+      String text = toPlainText(trimmed);
+      if (!text.isEmpty()) {
+        if (sb.length() > 0) {
+          sb.append(' ');
+        }
+        sb.append(text);
       }
-      sb.append(trimmed);
     }
     return sb.toString().trim();
+  }
+
+  private static boolean isBlockTag(String line) {
+    return line.startsWith("@param") || line.startsWith("@return") || line.startsWith("@throws")
+        || line.startsWith("@exception") || line.startsWith("@since") || line.startsWith("@see")
+        || line.startsWith("@deprecated") || line.startsWith("@author") || line.startsWith("@version");
+  }
+
+  private static String toPlainText(String line) {
+    String text = line;
+    text = text.replaceAll("\\{@(?:code|literal)\\s+([^}]*)}", "$1");
+    text = text.replaceAll("\\{@link\\s+[^}\\s]+\\s+([^}]*)}", "$1");
+    text = text.replaceAll("\\{@link\\s+([^}]*)}", "$1");
+    text = text.replaceAll("\\{@\\w+\\s*([^}]*)}", "$1");
+    text = text.replaceAll("(?i)</?(?:p|br)(?:\\s[^>]*)?/?>", " ");
+    text = text.replaceAll("(?i)<li(?:\\s[^>]*)?/?>", " · ");
+    text = text.replaceAll(
+        "(?i)</?(?:b|i|em|strong|h[1-6]|pre|ol|ul|li|a|code|tt|blockquote|table|tr|td|th)(?:\\s[^>]*)?/?>", "");
+    text = text.replace("&lt;", "<").replace("&gt;", ">")
+        .replace("&quot;", "\"").replace("&nbsp;", " ").replace("&amp;", "&");
+    return text.replaceAll("\\s{2,}", " ").trim();
   }
 }
