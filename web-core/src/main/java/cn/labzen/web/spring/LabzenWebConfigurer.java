@@ -10,6 +10,7 @@ import cn.labzen.web.spring.runtime.LabzenExceptionCatchingFilter;
 import cn.labzen.web.spring.runtime.LabzenHandlerExceptionResolver;
 import cn.labzen.web.spring.runtime.LabzenRequestBodyCachingFilter;
 import cn.labzen.web.spring.runtime.LabzenRestRequestHandlerInterceptor;
+import cn.labzen.web.util.RequestPaths;
 import com.google.common.base.Strings;
 import jakarta.annotation.Nonnull;
 import org.springframework.beans.BeansException;
@@ -47,7 +48,9 @@ public class LabzenWebConfigurer implements WebMvcConfigurer, ApplicationContext
     // 注册 API 日志拦截器（在 RestRequestHandlerInterceptor 之前执行）
     ApiLogInterceptor apiLogInterceptor = applicationContext.getBean(ApiLogInterceptor.class);
     registry.addInterceptor(apiLogInterceptor);
-    registry.addInterceptor(new LabzenRestRequestHandlerInterceptor());
+    // 版本 Header 强校验与请求计时只作用于 API 路径；文档端点、静态资源等非 API 请求不经过版本协商
+    registry.addInterceptor(new LabzenRestRequestHandlerInterceptor())
+            .addPathPatterns(RequestPaths.getPrefix() + "/**");
   }
 
   /**
