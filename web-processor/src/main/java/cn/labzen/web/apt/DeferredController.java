@@ -11,7 +11,7 @@ package cn.labzen.web.apt;
 public record DeferredController(String qualifiedName, int retries) {
 
   /**
-   * 最大重试次数，超过此次数后不再重试，直接报告编译错误
+   * 最大重试次数，超过此次数后不再重试，仅以 WARNING 报告并跳过该控制器
    */
   public static final int MAX_RETRIES = 3;
 

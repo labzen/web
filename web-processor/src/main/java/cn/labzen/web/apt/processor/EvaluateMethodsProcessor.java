@@ -107,6 +107,20 @@ public final class EvaluateMethodsProcessor implements InternalProcessor {
   }
 
   /**
+   * 解析方法元素在控制器类型上的实际签名
+   * <p>
+   * 方法元素来自当前元素或其父接口；类型解析尚未完成时两者可能暂不属于同一继承链，
+   * 此时退回方法自身的声明类型，保证本轮仍能生成代码。
+   */
+  private ExecutableType resolveMethodType(ExecutableElement method) {
+    try {
+      return (ExecutableType) context.getApc().types().asMemberOf(sourceType, method);
+    } catch (RuntimeException e) {
+      return (ExecutableType) method.asType();
+    }
+  }
+
+  /**
    * 解析单个方法的完整信息
    * <p>
    * 核心逻辑：
@@ -122,7 +136,7 @@ public final class EvaluateMethodsProcessor implements InternalProcessor {
     String methodName = method.getSimpleName().toString();
     TypeName returnType = Utils.typeOf(method.getReturnType());
 
-    ExecutableType resolvedMethodType = (ExecutableType) context.getApc().types().asMemberOf(sourceType, method);
+    ExecutableType resolvedMethodType = resolveMethodType(method);
     // 真实的方法参数类型
     List<? extends TypeMirror> actualParameterTypes = resolvedMethodType.getParameterTypes();
     List<String> parameterTypeNames = actualParameterTypes.stream().map(pt -> {

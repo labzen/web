@@ -8,6 +8,7 @@ import com.google.common.collect.Maps;
 import com.squareup.javapoet.*;
 
 import javax.annotation.processing.Filer;
+import javax.annotation.processing.FilerException;
 import javax.annotation.processing.Generated;
 import javax.lang.model.element.AnnotationMirror;
 import javax.lang.model.element.Modifier;
@@ -318,7 +319,13 @@ public final class ClassCreator {
     } else {
       try {
         String qualifiedName = root.getPkg() + "." + root.getName();
-        JavaFileObject filerSourceFile = filer.createSourceFile(qualifiedName, originatingElement);
+        JavaFileObject filerSourceFile;
+        try {
+          filerSourceFile = filer.createSourceFile(qualifiedName, originatingElement);
+        } catch (FilerException e) {
+          // 实现类已由本次编译或输出目录提供，沿用已有产物
+          return;
+        }
         try (Writer writer = filerSourceFile.openWriter()) {
           writer.write(source);
         }

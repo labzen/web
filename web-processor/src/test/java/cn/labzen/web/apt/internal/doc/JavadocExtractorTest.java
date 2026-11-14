@@ -41,4 +41,38 @@ class JavadocExtractorTest {
   void cleanShouldKeepPlainChineseUntouched() {
     assertEquals("查询租户列表。", JavadocExtractor.clean("  * 查询租户列表。\n"));
   }
+
+  @Test
+  void cleanShouldDropContinuationLinesOfBlockTags() {
+    String raw = "查询某套餐下的全部配额。\n"
+        + " *\n"
+        + " * @param packageId\n"
+        + " *          套餐主键\n"
+        + " * @param resource\n"
+        + " *          配额查询条件\n";
+    assertEquals("查询某套餐下的全部配额。", JavadocExtractor.clean(raw));
+  }
+
+  @Test
+  void parseParametersShouldSupportInlineAndWrappedDescriptions() {
+    String raw = "@param id 目标资源的主键标识。\n"
+        + " * @param packageId\n"
+        + " *          套餐主键\n"
+        + " * @param quotaId\n"
+        + " *          配额主键，\n"
+        + " *          跨行书写\n"
+        + " * @return 结果";
+    assertEquals(3, JavadocExtractor.parseParameters(raw).size());
+    assertEquals("目标资源的主键标识。", JavadocExtractor.parseParameters(raw).get("id"));
+    assertEquals("套餐主键", JavadocExtractor.parseParameters(raw).get("packageId"));
+    assertEquals("配额主键， 跨行书写", JavadocExtractor.parseParameters(raw).get("quotaId"));
+  }
+
+  @Test
+  void cleanShouldResolveInlineTagSpannedMultipleLines() {
+    String raw = "入参已改为 JSON 请求体 {@link AssignableDto} （字段名 {@code\n"
+        + " * assign}，注意与旧的 {@code assigned} 不同）。";
+    assertEquals("入参已改为 JSON 请求体 AssignableDto （字段名 assign，注意与旧的 assigned 不同）。",
+        JavadocExtractor.clean(raw));
+  }
 }

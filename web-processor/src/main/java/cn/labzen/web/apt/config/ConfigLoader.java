@@ -1,10 +1,14 @@
 package cn.labzen.web.apt.config;
 
 import javax.annotation.processing.ProcessingEnvironment;
+import javax.annotation.processing.RoundEnvironment;
 import javax.tools.Diagnostic;
+import javax.tools.FileObject;
+import javax.tools.StandardLocation;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.URI;
 import java.util.Properties;
 
 import static cn.labzen.web.apt.definition.ProcessorOptions.CONFIG_DIR;
@@ -20,6 +24,11 @@ public final class ConfigLoader {
 
   private static final String CONFIG_FILE_NAME = "labzen.web.config";
 
+  /**
+   * 探测编译输出目录时使用的相对名；Filer 不接受包名与相对名同时为空
+   */
+  private static final String PROBE_FILE_NAME = "labzen-probe";
+
   private ConfigLoader() {
   }
 
@@ -30,9 +39,20 @@ public final class ConfigLoader {
    * @return 配置对象，读取失败时返回仅含默认值的配置
    */
   public static Config load(ProcessingEnvironment processingEnv) {
+    return load(processingEnv, null);
+  }
+
+  /**
+   * 加载配置文件（带编译轮次上下文）。
+   *
+   * @param processingEnv 注解处理环境，用于读取 -A 参数与输出诊断
+   * @param roundEnv      当前处理轮次；提供时据此定位真实输出目录，避免依赖 javac 进程工作目录，兼容 IDE 编译
+   * @return 配置对象，读取失败时返回仅含默认值的配置
+   */
+  public static Config load(ProcessingEnvironment processingEnv, RoundEnvironment roundEnv) {
     var merged = new Properties();
 
-    var moduleDir = findModuleRootDir(processingEnv);
+    var moduleDir = findModuleRootDir(processingEnv, roundEnv);
     loadInto(merged, new File(moduleDir, CONFIG_FILE_NAME), processingEnv);
 
     var rootDir = findMavenRootDir(moduleDir);
@@ -61,12 +81,15 @@ public final class ConfigLoader {
   }
 
   /**
-   * 定位模块根目录
+   * 定位模块根目录。
    * <p>
-   * 优先使用 -A 参数指定的目录；否则从当前工作目录向上查找最近的含 pom.xml 的目录，
-   * 找不到时回退到当前工作目录。
+   * 优先使用 -A 参数指定的目录；否则借助编译输出目录反推（不依赖 javac 进程工作目录，兼容 IDE 编译）；
+   * 仍失败时回退到工作目录策略。
+   *
+   * @param processingEnv 注解处理环境
+   * @param roundEnv      当前处理轮次，提供时启用输出目录反推
    */
-  private static File findModuleRootDir(ProcessingEnvironment processingEnv) {
+  private static File findModuleRootDir(ProcessingEnvironment processingEnv, RoundEnvironment roundEnv) {
     String configured = processingEnv.getOptions().get(CONFIG_DIR);
     if (configured != null && !configured.isBlank()) {
       File dir = new File(configured).getAbsoluteFile();
@@ -74,9 +97,19 @@ public final class ConfigLoader {
         return dir;
       }
       File parent = dir.getParentFile();
-      return parent != null ? parent : new File(System.getProperty("user.dir", ".")).getAbsoluteFile();
+      return parent != null ? parent : fallbackWorkingDir(processingEnv);
     }
 
+    if (roundEnv != null) {
+      File fromOutput = findModuleRootDirFromOutput(processingEnv);
+      if (fromOutput != null) {
+        return fromOutput;
+      }
+    }
+    return fallbackWorkingDir(processingEnv);
+  }
+
+  private static File fallbackWorkingDir(ProcessingEnvironment processingEnv) {
     File workingDir = new File(System.getProperty("user.dir", ".")).getAbsoluteFile();
     File current = workingDir;
     while (current != null) {
@@ -86,6 +119,39 @@ public final class ConfigLoader {
       current = current.getParentFile();
     }
     return workingDir;
+  }
+
+  /**
+   * 通过编译输出目录反推模块根目录。
+   * <p>
+   * 编译输出目录（如 Maven 的 target/classes 或 IDE 的 out/production/classes）必然位于模块内，
+   * 其向上遇到的第一个含 pom.xml 的目录即为模块根。该策略不依赖 javac 进程的工作目录，
+   * 因此在 IDE 内编译时也能正确定位 labzen.web.config。
+   *
+   * @param processingEnv 注解处理环境
+   * @return 模块根目录，无法探测时返回 null
+   */
+  private static File findModuleRootDirFromOutput(ProcessingEnvironment processingEnv) {
+    try {
+      // 包名与相对名同时为空时 Filer 会拒绝该请求，探测名必须非空
+      FileObject output = processingEnv.getFiler().getResource(StandardLocation.CLASS_OUTPUT, "", PROBE_FILE_NAME);
+      if (output == null) {
+        return null;
+      }
+      URI uri = output.toUri();
+      if (uri != null && uri.isAbsolute()) {
+        File dir = new File(uri);
+        while (dir != null) {
+          if (new File(dir, "pom.xml").isFile()) {
+            return dir;
+          }
+          dir = dir.getParentFile();
+        }
+      }
+    } catch (IOException | RuntimeException e) {
+      // 个别环境下 CLASS_OUTPUT 不可探测，交由工作目录策略兜底
+    }
+    return null;
   }
 
   /**

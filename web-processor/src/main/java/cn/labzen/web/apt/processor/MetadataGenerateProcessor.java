@@ -10,6 +10,7 @@ import com.squareup.javapoet.ClassName;
 import com.squareup.javapoet.TypeName;
 
 import javax.annotation.processing.Filer;
+import javax.annotation.processing.FilerException;
 import javax.tools.FileObject;
 import javax.tools.StandardLocation;
 import java.io.Writer;
@@ -161,8 +162,8 @@ public final class MetadataGenerateProcessor implements InternalProcessor {
     controllerMeta.put("methods", methodsMeta);
 
     // 输出 JSON 文件
+    String resourcePath = META_OUTPUT_DIR + "/" + controllerSimpleName + ".meta.json";
     try {
-      String resourcePath = META_OUTPUT_DIR + "/" + controllerSimpleName + ".meta.json";
       FileObject fileObject = filer.createResource(StandardLocation.CLASS_OUTPUT,
           "",
           resourcePath,
@@ -171,6 +172,8 @@ public final class MetadataGenerateProcessor implements InternalProcessor {
         writer.write(toJson(controllerMeta));
       }
       apc.messaging().info("MetadataGenerateProcessor: 已生成元数据文件 " + resourcePath);
+    } catch (FilerException e) {
+      // 该资源已由本次编译或输出目录提供，沿用已有产物
     } catch (Exception e) {
       apc.messaging().warning("MetadataGenerateProcessor: 无法生成元数据 JSON 文件 [" +
           controllerSimpleName +

@@ -17,6 +17,7 @@ import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.util.ElementKindVisitor14;
 import javax.tools.Diagnostic;
+import java.io.Closeable;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.util.ArrayList;
@@ -47,7 +48,7 @@ import static cn.labzen.web.apt.definition.TypeNames.APT_ANNOTATION_LABZEN_CONTR
  * </ul>
  */
 @SupportedAnnotationTypes(APT_ANNOTATION_LABZEN_CONTROLLER)
-public class LabzenWebProcessor extends AbstractProcessor {
+public class LabzenWebProcessor extends AbstractProcessor implements Closeable {
 
   private static final Comparator<InternalProcessor> PROCESSOR_COMPARATOR = Comparator.comparing(InternalProcessor::priority);
 
@@ -69,6 +70,19 @@ public class LabzenWebProcessor extends AbstractProcessor {
   @Override
   public synchronized void init(ProcessingEnvironment processingEnv) {
     super.init(processingEnv);
+    resetState();
+  }
+
+  /**
+   * 编译会话结束时释放状态
+   * <p>
+   * 编译在出现错误等情况下可能不会走到最后一轮，此时唯一可靠的收尾钩子是 {@link Closeable#close()}：
+   * javac 在收尾时会对实现了 {@code Closeable} 的处理器调用该方法。
+   * 不在此处释放会让状态延续到下一轮编译，出现"上一轮控制器仍未完成"的误报。
+   */
+  @Override
+  public synchronized void close() {
+    resetState();
   }
 
   @Override
@@ -93,7 +107,7 @@ public class LabzenWebProcessor extends AbstractProcessor {
    */
   @Override
   public boolean process(Set<? extends TypeElement> annotations, RoundEnvironment roundEnv) {
-    ensureContext();
+    ensureContext(roundEnv);
     if (roundEnv.processingOver()) {
       finish();
       return false;
@@ -114,6 +128,15 @@ public class LabzenWebProcessor extends AbstractProcessor {
     if (!deferredControllers.isEmpty()) {
       outputFailedControllers();
     }
+    resetState();
+  }
+
+  /**
+   * 清空本次编译累积的状态
+   * <p>
+   * 控制器集合与内部处理器实例都可能跨会话被复用，未清空会把上一轮的结果带到下一轮。
+   */
+  private void resetState() {
     processedControllers.clear();
     deferredControllers.clear();
     List<InternalProcessor> processors = cachedProcessors;
@@ -129,13 +152,13 @@ public class LabzenWebProcessor extends AbstractProcessor {
    * <p>
    * 编译环境变化时重建，进程内编译复用线程时不会沿用上一次的 Elements / Types / Filer。
    */
-  private void ensureContext() {
+  private void ensureContext(RoundEnvironment roundEnv) {
     AnnotationProcessorContext current = CONTEXT_HOLDER.get();
     if (current != null && current.processingEnv() == processingEnv) {
       return;
     }
 
-    Config config = ConfigLoader.load(processingEnv);
+    Config config = ConfigLoader.load(processingEnv, roundEnv);
     AnnotationProcessorContext context = new AnnotationProcessorContext(processingEnv.getElementUtils(),
         processingEnv.getTypeUtils(),
         new MessagingDelegator(processingEnv.getMessager()),
@@ -146,13 +169,15 @@ public class LabzenWebProcessor extends AbstractProcessor {
   }
 
   /**
-   * 输出编译结束时仍未成功处理的控制器错误
+   * 输出编译结束时仍未成功处理的控制器
    * <p>
-   * 此时控制器已耗尽所有重试机会，属于真正的编译错误，使用 ERROR 级别
+   * 以 WARNING 报告并跳过：处理器属于代码生成环节，报告 ERROR 会让使用者本次编译整体失败，
+   * 目标目录只写出一部分类文件；随后 IDE 的增量构建把该模块视为已构建，残缺产物会一直保留，
+   * 表现为下游模块持续报"找不到某个类的类文件"。
    */
   private void outputFailedControllers() {
     deferredControllers.forEach(deferred -> getContext().messaging()
-        .error("LabzenWebProcessor: 无法实现 Controller " + deferred.qualifiedName()));
+        .warning("LabzenWebProcessor: 无法实现 Controller " + deferred.qualifiedName() + "，已跳过"));
   }
 
   /**
@@ -239,7 +264,7 @@ public class LabzenWebProcessor extends AbstractProcessor {
         deferredControllers.remove(existing);
       }
       deferredControllers.add(deferred);
-      handleUncaughtError(source, e, deferred.canRetry());
+      handleUncaughtError(source, e);
       getContext().messaging()
                   .info("Labzen web processor -     process failed controller: " + qualifiedName);
     }
@@ -258,25 +283,19 @@ public class LabzenWebProcessor extends AbstractProcessor {
   /**
    * 处理未捕获的异常，将其转换为编译信息输出
    * <p>
-   * 当 canRetry=true 时使用 WARNING 级别（控制器将被延迟重试，非致命错误）；
-   * 当 canRetry=false 时使用 ERROR 级别（重试已耗尽，属于真正的编译错误）。
+   * 统一使用 WARNING 级别：处理器不能因为自身生成失败而中断使用者的编译，
+   * 中断会让目标目录留下残缺产物，后续构建持续报类文件缺失。
    *
-   * @param element  出错的元素
-   * @param e        异常对象
-   * @param canRetry 是否还可以重试
+   * @param element 出错的元素
+   * @param e       异常对象
    */
-  private void handleUncaughtError(Element element, Throwable e, boolean canRetry) {
+  private void handleUncaughtError(Element element, Throwable e) {
     StringWriter sw = new StringWriter();
     e.printStackTrace(new PrintWriter(sw));
 
     String reportableStacktrace = sw.toString().replace(System.lineSeparator(), "  ");
     String message = "Labzen web processor - Internal error in the mapping processor: " + reportableStacktrace;
-
-    if (canRetry) {
-      getContext().messaging().delegate().printMessage(Diagnostic.Kind.WARNING, message, element);
-    } else {
-      getContext().messaging().delegate().printMessage(Diagnostic.Kind.ERROR, message, element);
-    }
+    getContext().messaging().delegate().printMessage(Diagnostic.Kind.WARNING, message, element);
   }
 
   /**

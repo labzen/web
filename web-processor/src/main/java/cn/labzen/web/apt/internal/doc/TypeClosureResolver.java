@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.Set;
 
 import com.squareup.javapoet.TypeName;
+import com.sun.source.tree.VariableTree;
 
 /**
  * 类型可达闭包解析器。
@@ -36,10 +37,12 @@ public final class TypeClosureResolver {
 
   private final Elements elements;
   private final Types types;
+  private final SourceTypeReader sourceReader;
 
-  public TypeClosureResolver(Elements elements, Types types) {
+  public TypeClosureResolver(Elements elements, Types types, SourceTypeReader sourceReader) {
     this.elements = elements;
     this.types = types;
+    this.sourceReader = sourceReader;
   }
 
   /**
@@ -96,16 +99,39 @@ public final class TypeClosureResolver {
       return;
     }
     result.add(te);
-    for (Element enclosed : te.getEnclosedElements()) {
-      if (enclosed.getKind() == ElementKind.FIELD || enclosed.getKind() == ElementKind.ENUM_CONSTANT) {
-        collectType(enclosed.asType(), visited, result);
-      }
+    for (TypeMirror fieldType : fieldTypesOf(te)) {
+      collectType(fieldType, visited, result);
     }
     if (te.getRecordComponents() != null) {
       for (RecordComponentElement rce : te.getRecordComponents()) {
         collectType(rce.asType(), visited, result);
       }
     }
+  }
+
+  /**
+   * 取类型的实例字段类型
+   * <p>
+   * 本次编译中拥有语法树的类型从语法树读取，避免在 javac 完成成员解析前提前定型该类型；
+   * 来自 classpath 的类型不参与本次写出，可直接使用 {@code Elements} 的成员 API。
+   */
+  private List<TypeMirror> fieldTypesOf(TypeElement te) {
+    List<TypeMirror> fieldTypes = new ArrayList<>();
+    if (sourceReader.hasSource(te)) {
+      for (VariableTree field : sourceReader.fieldsOf(te)) {
+        TypeMirror fieldType = sourceReader.typeOfField(te, field);
+        if (fieldType != null) {
+          fieldTypes.add(fieldType);
+        }
+      }
+      return fieldTypes;
+    }
+    for (Element enclosed : te.getEnclosedElements()) {
+      if (enclosed.getKind() == ElementKind.FIELD || enclosed.getKind() == ElementKind.ENUM_CONSTANT) {
+        fieldTypes.add(enclosed.asType());
+      }
+    }
+    return fieldTypes;
   }
 
   /**
@@ -125,6 +151,15 @@ public final class TypeClosureResolver {
    */
   public List<FieldDoc> collectFields(TypeElement te, JavadocExtractor docExtractor) {
     List<FieldDoc> fields = new ArrayList<>();
+    if (sourceReader.hasSource(te)) {
+      for (VariableTree field : sourceReader.fieldsOf(te)) {
+        fields.add(new FieldDoc(field.getName().toString(),
+            field.getType().toString(),
+            sourceReader.docOf(te, field),
+            sourceReader.constraintsOf(field)));
+      }
+      return fields;
+    }
     for (Element enclosed : te.getEnclosedElements()) {
       if (enclosed.getKind() == ElementKind.FIELD && !enclosed.getModifiers().contains(javax.lang.model.element.Modifier.STATIC)) {
         fields.add(toFieldDoc(enclosed, docExtractor));

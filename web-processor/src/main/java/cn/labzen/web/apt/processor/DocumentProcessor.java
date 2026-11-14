@@ -10,6 +10,7 @@ import cn.labzen.web.apt.internal.doc.FieldDoc;
 import cn.labzen.web.apt.internal.doc.JavadocExtractor;
 import cn.labzen.web.apt.internal.doc.OperationDoc;
 import cn.labzen.web.apt.internal.doc.SchemaDoc;
+import cn.labzen.web.apt.internal.doc.SourceTypeReader;
 import cn.labzen.web.apt.internal.doc.StandardOperations;
 import cn.labzen.web.apt.internal.doc.TypeClosureResolver;
 import cn.labzen.web.apt.internal.element.ElementAnnotation;
@@ -22,6 +23,7 @@ import com.squareup.javapoet.JavaFile;
 import com.squareup.javapoet.TypeSpec;
 
 import javax.annotation.processing.Filer;
+import javax.annotation.processing.FilerException;
 import javax.lang.model.element.AnnotationMirror;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
@@ -61,6 +63,10 @@ import javax.lang.model.util.Types;
 public final class DocumentProcessor implements InternalProcessor {
 
   private static final String META_SUFFIX = "ControllerDoc";
+  /**
+   * 已生成文档元数据类的全限定名，避免同一编译会话内重复创建同名源文件
+   */
+  private final Set<String> generatedMetaTypes = new HashSet<>();
   private static final ClassName API_DOC_METADATA =
       ClassName.get("cn.labzen.web.api.doc", "ApiDocMetadata");
   private static final ClassName LABZEN_API_DOC =
@@ -69,6 +75,11 @@ public final class DocumentProcessor implements InternalProcessor {
   @Override
   public int priority() {
     return 6;
+  }
+
+  @Override
+  public void reset() {
+    generatedMetaTypes.clear();
   }
 
   @Override
@@ -81,8 +92,9 @@ public final class DocumentProcessor implements InternalProcessor {
     TypeElement source = context.getSource();
     ElementClass root = context.getRoot();
     try {
-      JavadocExtractor docExtractor = new JavadocExtractor(apc.processingEnv());
-      TypeClosureResolver closureResolver = new TypeClosureResolver(apc.elements(), apc.types());
+      JavadocExtractor docExtractor = JavadocExtractor.create(apc.processingEnv());
+      TypeClosureResolver closureResolver =
+          new TypeClosureResolver(apc.elements(), apc.types(), SourceTypeReader.create(apc.processingEnv()));
 
       String controllerDescription = docExtractor.extract(source);
 
@@ -128,17 +140,19 @@ public final class DocumentProcessor implements InternalProcessor {
     String name = method.getName();
     boolean isStandard = standardEligible && StandardOperations.contains(name);
     String developerDoc = methodElement == null ? "" : docExtractor.extract(methodElement);
+    Map<String, String> developerParamDocs =
+        methodElement == null ? Collections.emptyMap() : docExtractor.extractParameters(methodElement);
 
     String summary;
     String description;
     String httpMethod;
     Map<String, String> paramDocs;
     if (methodElement != null && isNotBlank(developerDoc)) {
-      // 开发者在定义接口中重声明并写注释 → 注释首句作为标题，全文作为说明
+      // 开发者在定义接口中重声明并写注释 → 注释首句作为标题，全文作为说明，@param 作为参数说明
       summary = summaryOf(developerDoc);
       description = developerDoc;
       httpMethod = httpMethodOf(methodElement);
-      paramDocs = Collections.emptyMap();
+      paramDocs = developerParamDocs;
     } else if (isStandard) {
       // 继承自标准模板且未显式注释 → 使用目录中的专业文档
       summary = StandardOperations.summaryOf(name);
@@ -149,7 +163,7 @@ public final class DocumentProcessor implements InternalProcessor {
       summary = "";
       description = developerDoc;
       httpMethod = methodElement == null ? "" : httpMethodOf(methodElement);
-      paramDocs = Collections.emptyMap();
+      paramDocs = developerParamDocs;
     }
 
     rootTypes.add(method.getReturnType());
@@ -280,6 +294,10 @@ public final class DocumentProcessor implements InternalProcessor {
   private void generateMetadataClass(Filer filer, ElementClass root, TypeElement source, String json, String metaName)
       throws Exception {
     String pkg = root.getPkg();
+    String qualifiedName = pkg + "." + metaName;
+    if (!generatedMetaTypes.add(qualifiedName)) {
+      return;
+    }
     List<String> chunks = DocJsonWriter.chunkRawJson(json, DocJsonWriter.MAX_CHUNK_BYTES);
 
     CodeBlock.Builder jsonInit = CodeBlock.builder();
@@ -304,7 +322,13 @@ public final class DocumentProcessor implements InternalProcessor {
         .build();
 
     JavaFile javaFile = JavaFile.builder(pkg, metadataClass).build();
-    JavaFileObject fileObject = filer.createSourceFile(pkg + "." + metaName, source);
+    JavaFileObject fileObject;
+    try {
+      fileObject = filer.createSourceFile(qualifiedName, source);
+    } catch (FilerException e) {
+      // 该类型已存在于本次编译或编译输出中，沿用已有产物
+      return;
+    }
     try (Writer writer = fileObject.openWriter()) {
       writer.write(javaFile.toString());
     }
