@@ -88,6 +88,11 @@ public class LabzenDocAutoConfiguration {
   }
 
   @Bean
+  public StandardEndpointOperationCustomizer standardEndpointOperationCustomizer() {
+    return new StandardEndpointOperationCustomizer();
+  }
+
+  @Bean
   public LabzenGlobalOpenApiCustomizer labzenGlobalOpenApiCustomizer() {
     return new LabzenGlobalOpenApiCustomizer();
   }

@@ -1,6 +1,10 @@
 package cn.labzen.web.spring.runtime;
 
+import cn.labzen.logger.Loggers;
+import cn.labzen.logger.kernel.LabzenLogger;
+import cn.labzen.logger.kernel.enums.Status;
 import cn.labzen.web.api.annotation.Abandoned;
+import cn.labzen.web.api.annotation.ResourceBody;
 import cn.labzen.web.startup.ControllerMethodResolver;
 import cn.labzen.web.startup.ControllerPathPrefixResolver;
 import cn.labzen.web.startup.ControllerVersionOptions;
@@ -12,13 +16,18 @@ import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.lang.Nullable;
 import org.springframework.util.StringValueResolver;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.mvc.condition.RequestCondition;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
+import java.lang.annotation.Annotation;
 import java.lang.reflect.AnnotatedElement;
 import java.lang.reflect.Method;
+import java.util.Set;
+
+import static cn.labzen.web.api.definition.Constants.LOGGER_SCENE_WEB_INIT;
 
 /**
  * Labzen Controller 请求映射。
@@ -33,6 +42,8 @@ import java.lang.reflect.Method;
  */
 public class LabzenControllerHandlerMapping extends RequestMappingHandlerMapping implements
                                                                               EmbeddedValueResolverAware {
+
+  private final LabzenLogger logger = Loggers.getLogger(LabzenControllerHandlerMapping.class);
 
   private final ControllerVersionOptions versionOptions;
 
@@ -92,7 +103,33 @@ public class LabzenControllerHandlerMapping extends RequestMappingHandlerMapping
     }
 
     info = ControllerVersionResolver.apply(info, mappingMethod, mappingType, versionOptions, configuration);
-    return ControllerPathPrefixResolver.apply(info, mappingType, getPathPrefixes(), valueResolver, configuration);
+    info = ControllerPathPrefixResolver.apply(info, mappingType, getPathPrefixes(), valueResolver, configuration);
+
+    warnOnResourceBodyWithoutBody(info, mappingMethod);
+    return info;
+  }
+
+  /**
+   * GET 端点不存在请求体，其 {@code @ResourceBody} 参数按表单绑定处理
+   */
+  private void warnOnResourceBodyWithoutBody(RequestMappingInfo info, Method method) {
+    Set<RequestMethod> methods = info.getMethodsCondition().getMethods();
+    if (methods.size() != 1 || !methods.contains(RequestMethod.GET)) {
+      return;
+    }
+    for (Annotation[] annotations : method.getParameterAnnotations()) {
+      for (Annotation annotation : annotations) {
+        if (annotation instanceof ResourceBody) {
+          logger.atWarn()
+                .scene(LOGGER_SCENE_WEB_INIT)
+                .status(Status.FIXME)
+                .log("GET 端点不存在请求体，@ResourceBody 参数按表单绑定处理：{}#{}",
+                     method.getDeclaringClass().getName(),
+                     method.getName());
+          return;
+        }
+      }
+    }
   }
 
   @Override

@@ -4,6 +4,7 @@ import cn.labzen.meta.Labzens;
 import cn.labzen.web.meta.WebCoreConfiguration;
 import cn.labzen.web.spring.runtime.LabzenControllerHandlerMapping;
 import cn.labzen.web.spring.runtime.PageableCompatibleArgumentResolver;
+import cn.labzen.web.spring.runtime.ResourceBodyArgumentResolver;
 import cn.labzen.web.startup.ControllerVersionOptions;
 import com.google.common.collect.Lists;
 import org.springframework.beans.factory.InitializingBean;
@@ -26,7 +27,10 @@ public class LabzenWebMvcRegistration implements WebMvcRegistrations {
         argumentResolvers = new ArrayList<>();
       }
 
-      List<HandlerMethodArgumentResolver> newResolversCollection = Lists.newArrayList(new PageableCompatibleArgumentResolver());
+      String resourceBinding = Labzens.configurationWith(WebCoreConfiguration.class).controllerResourceBinding();
+      List<HandlerMethodArgumentResolver> newResolversCollection = Lists.newArrayList(
+          new ResourceBodyArgumentResolver(resourceBinding, argumentResolvers, adapter.getMessageConverters()));
+      newResolversCollection.add(new PageableCompatibleArgumentResolver());
       newResolversCollection.addAll(argumentResolvers);
       adapter.setArgumentResolvers(newResolversCollection);
     };
