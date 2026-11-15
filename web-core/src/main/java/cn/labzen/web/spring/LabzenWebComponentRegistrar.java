@@ -8,6 +8,7 @@ import cn.labzen.web.spring.runtime.LabzenExceptionCatchingFilter;
 import cn.labzen.web.spring.runtime.LabzenHandlerExceptionResolver;
 import cn.labzen.web.spring.runtime.LabzenPageableRequestBodyAdvice;
 import cn.labzen.web.spring.runtime.LabzenRestResponseBodyAdvice;
+import cn.labzen.web.startup.ControllerBeanRegistrar;
 import jakarta.annotation.Nonnull;
 import org.springframework.beans.factory.support.BeanDefinitionRegistry;
 import org.springframework.beans.factory.support.RootBeanDefinition;
@@ -48,6 +49,9 @@ public class LabzenWebComponentRegistrar implements ImportBeanDefinitionRegistra
     register(registry, ApiLogInterceptor.class);
     // 注册 API 日志响应体捕获器（在 LabzenRestResponseBodyAdvice 之后执行）
     register(registry, ApiLogResponseAdvice.class);
+
+    // -------------- 注册 Controller 接口的启动期实现 --------------------------
+    ControllerBeanRegistrar.register(configuration, registry);
   }
 
   private void register(BeanDefinitionRegistry registry, Class<?> clazz) {

@@ -22,11 +22,10 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 public class ApiDocsMappingConsistencyProbeTest {
 
   @Test
-  public void labzenVersionedMappingIsRequestMappingHandlerMapping() throws Exception {
-    Class<?> versioned = Class.forName(
-        "cn.labzen.web.spring.runtime.LabzenVersionedApiRequestMappingHandlerMapping");
-    Assertions.assertTrue(RequestMappingHandlerMapping.class.isAssignableFrom(versioned),
-        "labzen 版本化映射必须是 RequestMappingHandlerMapping 子类，SpringDoc 才会扫描其注册");
+  public void labzenControllerMappingIsRequestMappingHandlerMapping() throws Exception {
+    Class<?> mapping = Class.forName("cn.labzen.web.spring.runtime.LabzenControllerHandlerMapping");
+    Assertions.assertTrue(RequestMappingHandlerMapping.class.isAssignableFrom(mapping),
+        "labzen 映射实现必须是 RequestMappingHandlerMapping 子类，SpringDoc 才会扫描其注册");
   }
 
   @Test

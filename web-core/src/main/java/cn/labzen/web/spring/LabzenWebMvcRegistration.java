@@ -1,10 +1,10 @@
 package cn.labzen.web.spring;
 
 import cn.labzen.meta.Labzens;
-import cn.labzen.web.api.definition.APIVersionCarrier;
 import cn.labzen.web.meta.WebCoreConfiguration;
-import cn.labzen.web.spring.runtime.LabzenVersionedApiRequestMappingHandlerMapping;
+import cn.labzen.web.spring.runtime.LabzenControllerHandlerMapping;
 import cn.labzen.web.spring.runtime.PageableCompatibleArgumentResolver;
+import cn.labzen.web.startup.ControllerVersionOptions;
 import com.google.common.collect.Lists;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.boot.autoconfigure.web.servlet.WebMvcRegistrations;
@@ -33,15 +33,11 @@ public class LabzenWebMvcRegistration implements WebMvcRegistrations {
   }
 
   /**
-   * 注册自定义的 {@link RequestMappingHandlerMapping} 实现API的版本控制
+   * 注册 {@link LabzenControllerHandlerMapping}，统一承担映射解析与 API 版本落型
    */
   @Override
   public RequestMappingHandlerMapping getRequestMappingHandlerMapping() {
     WebCoreConfiguration configuration = Labzens.configurationWith(WebCoreConfiguration.class);
-    if (configuration.apiVersionCarrier() == APIVersionCarrier.URI) {
-      return new LabzenVersionedApiRequestMappingHandlerMapping();
-    } else {
-      return null;
-    }
+    return new LabzenControllerHandlerMapping(ControllerVersionOptions.from(configuration));
   }
 }
