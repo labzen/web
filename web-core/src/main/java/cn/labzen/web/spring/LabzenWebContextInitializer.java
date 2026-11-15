@@ -11,6 +11,8 @@ import cn.labzen.web.api.paging.PageConverter;
 import cn.labzen.web.meta.WebCoreConfiguration;
 import cn.labzen.web.paging.convert.NonePageConverter;
 import cn.labzen.web.paging.convert.PageConverterHolder;
+import cn.labzen.web.startup.ConflictingControllerImplementationException;
+import cn.labzen.web.startup.ControllerStartupPrecheck;
 import jakarta.annotation.Nonnull;
 import org.springframework.context.ApplicationContextInitializer;
 import org.springframework.context.ConfigurableApplicationContext;
@@ -26,6 +28,7 @@ import static cn.labzen.web.api.definition.Constants.LOGGER_SCENE_WEB_INIT;
  * <p>
  * 主要职责：
  * <ul>
+ *   <li>预检编译期生成的 Controller 实现产物，命中且启动期处理开启时终止启动</li>
  *   <li>加载并注册 PageConverter 实例</li>
  * </ul>
  *
@@ -41,13 +44,25 @@ public class LabzenWebContextInitializer implements ApplicationContextInitialize
   /**
    * 初始化 Web 组件必要数据
    * <p>
-   * 1. 从配置中获取 PageConverter 的全限定类名
-   * 2. 动态加载 PageConverter 类并创建实例
-   * 3. 注册到 PageConverterHolder 供后续使用
+   * 1. 读取运行时配置并预检编译期生成的 Controller 实现产物
+   * 2. 从配置中获取 PageConverter 的全限定类名
+   * 3. 动态加载 PageConverter 类并创建实例
+   * 4. 注册到 PageConverterHolder 供后续使用
    */
   @Override
   public void initialize(@Nonnull ConfigurableApplicationContext applicationContext) {
     WebCoreConfiguration configuration = Labzens.configurationWith(WebCoreConfiguration.class);
+
+    // 容器刷新前预检编译期产物，避免两套实现映射同一路径
+    ControllerStartupPrecheck.detectConflict(configuration, applicationContext.getClassLoader())
+                            .ifPresent(message -> {
+                              logger.atWarn()
+                                    .scene(LOGGER_SCENE_WEB_INIT)
+                                    .status(Status.FIXME)
+                                    .log(message);
+                              throw new ConflictingControllerImplementationException(message);
+                            });
+
     String pageConverterFQCN = Strings.valueWhenBlank(configuration.pageConverter(), NONE_PAGE_CONVERTER_FQCN);
 
     try {
