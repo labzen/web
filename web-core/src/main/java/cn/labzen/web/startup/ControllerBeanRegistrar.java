@@ -70,9 +70,10 @@ public final class ControllerBeanRegistrar {
       return 0;
     }
 
+    GeneratedArtifactDumper dumper = GeneratedArtifactDumper.of(configuration.controllerDumpGeneratedClass());
     int implemented = 0;
     for (Class<?> interfaceType : interfaces) {
-      if (implement(configuration, beanFactory, registry, interfaceType, logger)) {
+      if (implement(configuration, beanFactory, registry, interfaceType, dumper, logger)) {
         implemented++;
       }
     }
@@ -88,6 +89,7 @@ public final class ControllerBeanRegistrar {
                                    ConfigurableListableBeanFactory beanFactory,
                                    BeanDefinitionRegistry registry,
                                    Class<?> interfaceType,
+                                   GeneratedArtifactDumper dumper,
                                    LabzenLogger logger) {
     ControllerContract contract;
     try {
@@ -114,9 +116,9 @@ public final class ControllerBeanRegistrar {
     }
 
     try {
-      registry.registerBeanDefinition(beanName, materialize(configuration, contract, beanFactory, logger));
+      registry.registerBeanDefinition(beanName, materialize(configuration, contract, beanFactory, dumper));
       return true;
-    } catch (RuntimeException e) {
+    } catch (Exception | LinkageError e) {
       logger.atWarn()
             .scene(LOGGER_SCENE_WEB_INIT)
             .status(Status.FAILED)
@@ -127,17 +129,20 @@ public final class ControllerBeanRegistrar {
   }
 
   private static RootBeanDefinition materialize(WebCoreConfiguration configuration,
-                                                ControllerContract contract,
-                                                ConfigurableListableBeanFactory beanFactory,
-                                                LabzenLogger logger) {
+                                               ControllerContract contract,
+                                               ConfigurableListableBeanFactory beanFactory,
+                                               GeneratedArtifactDumper dumper) {
     ControllerImplementMode mode = configuration.controllerImplementMode();
-    if (mode != ControllerImplementMode.PROXY) {
-      logger.atWarn()
-            .scene(LOGGER_SCENE_WEB_INIT)
-            .status(Status.FIXME)
-            .log("implement-mode={} 暂未支持，按 PROXY 实现：{}", mode, contract.interfaceType().getName());
+    if (mode == null) {
+      mode = ProxyControllerStrategy.mode();
     }
-    return ProxyControllerStrategy.materialize(contract, beanFactory);
+    return switch (mode) {
+      case SUBCLASS -> SubclassControllerStrategy.materialize(contract,
+                                                              beanFactory,
+                                                              configuration.controllerImplementClassSuffix(),
+                                                              dumper);
+      case PROXY -> ProxyControllerStrategy.materialize(contract, beanFactory, dumper);
+    };
   }
 
   private static String serviceBeanName(Class<?> interfaceType) {

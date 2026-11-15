@@ -59,6 +59,19 @@ class ControllerBeanRegistrarTest {
   }
 
   @Test
+  void registersSubclassImplementationWhenModeIsSubclass() {
+    when(configuration.controllerImplementMode()).thenReturn(ControllerImplementMode.SUBCLASS);
+    when(configuration.controllerImplementClassSuffix()).thenReturn("RegImpl");
+
+    int registered = ControllerBeanRegistrar.register(configuration, beanFactory, logger);
+
+    Assertions.assertEquals(2, registered);
+    Object bean = beanFactory.getBean("demoController");
+    Assertions.assertInstanceOf(DemoController.class, bean);
+    Assertions.assertEquals("cn.labzen.web.startup.fixture.DemoControllerRegImpl", bean.getClass().getName());
+  }
+
+  @Test
   void skipsWhenStartupInitializeDisabled() {
     when(configuration.enableStartupInitialize()).thenReturn(false);
 

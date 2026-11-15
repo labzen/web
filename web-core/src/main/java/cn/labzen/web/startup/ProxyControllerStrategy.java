@@ -32,6 +32,22 @@ public final class ProxyControllerStrategy {
    */
   public static RootBeanDefinition materialize(ControllerContract contract,
                                                ConfigurableListableBeanFactory beanFactory) {
+    return materialize(contract, beanFactory, GeneratedArtifactDumper.disabled());
+  }
+
+  /**
+   * 产出可注册进容器的 Bean 定义，并按需导出接口契约
+   *
+   * @param contract    接口契约
+   * @param beanFactory Bean 工厂
+   * @param dumper      诊断产物导出器
+   * @return Bean 定义
+   */
+  public static RootBeanDefinition materialize(ControllerContract contract,
+                                               ConfigurableListableBeanFactory beanFactory,
+                                               GeneratedArtifactDumper dumper) {
+    dumper.dumpContract(contract);
+
     RootBeanDefinition definition = new RootBeanDefinition(contract.interfaceType());
     definition.setInstanceSupplier(() -> createProxy(contract, beanFactory));
     return definition;

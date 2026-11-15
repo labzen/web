@@ -48,6 +48,18 @@ public class LabzenControllerHandlerMapping extends RequestMappingHandlerMapping
     super.setEmbeddedValueResolver(resolver);
   }
 
+  /**
+   * Controller 实现物的判定
+   * <p>
+   * 生成的实现类不复制注解，需沿其实现的接口命中 Controller 语义。
+   */
+  @Override
+  protected boolean isHandler(@Nonnull Class<?> beanType) {
+    return super.isHandler(beanType)
+        || ControllerMethodResolver.isLabzenController(beanType)
+        || ControllerMethodResolver.isLabzenController(ControllerMethodResolver.resolveControllerType(beanType));
+  }
+
   @Override
   protected RequestMappingInfo getMappingForMethod(@Nonnull Method method, @Nonnull Class<?> handlerType) {
     Class<?> controllerType = ControllerMethodResolver.resolveControllerType(handlerType);
