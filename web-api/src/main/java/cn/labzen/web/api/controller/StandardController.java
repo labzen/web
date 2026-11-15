@@ -1,6 +1,7 @@
 package cn.labzen.web.api.controller;
 
 import cn.labzen.web.api.annotation.*;
+import cn.labzen.web.api.definition.StandardEndpointKind;
 import cn.labzen.web.api.response.result.Result;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -35,7 +36,9 @@ import java.util.List;
  *   <li>{@link Threshold}：调整接口的并发访问阈值及熔断策略</li>
  * </ul>
  * <p>
- * <b>注意：</b> 在 Controller 定义接口中的方法上声明的所有注解，都将在生成的 Controller 实现类中被擦除。
+ * <b>注意：</b> 接口方法上的 labzen-web 语义注解（{@link MappingVersion}、{@link Call}、{@link Abandoned}、
+ * {@link ResourceBody}）在实现物上不保留，其语义在启动期转换为等效的请求映射与调用行为；
+ * 其余注解（Spring 绑定注解、OpenAPI 文档注解、业务自定义注解）在运行时完整可见。
  * <hr/>
  * <b>示例 1：</b> 使用 @Abandoned 剔除删除入口
  * <pre>
@@ -72,36 +75,42 @@ public interface StandardController<BS, RB, ID> extends LabzenController {
   /**
    * 示例：Restful API 创建资源 - POST /resource
    */
+  @StandardEndpoint(StandardEndpointKind.CREATE)
   @PostMapping
   Result create(@Validated @ResourceBody RB resource);
 
   /**
    * 示例：Restful API 修改资源 - PUT /resource/{id}
    */
+  @StandardEndpoint(StandardEndpointKind.EDIT)
   @PutMapping("{id:[A-Za-z0-9_-]+}")
   Result edit(@PathVariable ID id, @Validated @ResourceBody RB resource);
 
   /**
    * 示例：Restful API 删除资源 - DELETE /resource/{id}
    */
+  @StandardEndpoint(StandardEndpointKind.REMOVE)
   @DeleteMapping("{id:[A-Za-z0-9_-]+}")
   Result remove(@PathVariable ID id);
 
   /**
    * 示例：Restful API 批量删除资源 - DELETE /resource?ids=1,2,3
    */
+  @StandardEndpoint(StandardEndpointKind.REMOVES)
   @DeleteMapping
   Result removes(@NotEmpty @RequestParam("ids") List<@NotNull ID> ids);
 
   /**
    * 示例：Restful API 获取单个资源详情 - GET /resource/{id}
    */
+  @StandardEndpoint(StandardEndpointKind.INFO)
   @GetMapping("{id:[A-Za-z0-9_-]+}")
   Result info(@PathVariable ID id);
 
   /**
    * 示例：Restful API 分页/条件查询列表 - GET /resource
    */
+  @StandardEndpoint(StandardEndpointKind.FIND)
   @GetMapping
   Result find(@ModelAttribute RB resource);
 }

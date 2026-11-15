@@ -33,7 +33,7 @@ import java.util.ServiceLoader;
 import static cn.labzen.web.apt.definition.JUnitConstants.JUNIT_OUTPUT_DIR;
 import static cn.labzen.web.apt.definition.ProcessorOptions.CONFIG_DIR;
 import static cn.labzen.web.apt.definition.ProcessorOptions.DUMP_SOURCE;
-import static cn.labzen.web.apt.definition.TypeNames.APT_ANNOTATION_LABZEN_CONTROLLER;
+import static cn.labzen.web.apt.definition.TypeNames.APT_ANNOTATION_LABZEN_REST_CONTROLLER;
 
 /**
  * Lombok 与注解处理器共存的编译门禁。
@@ -84,8 +84,8 @@ class LombokCoexistTest {
   void processorDeclaresSingleAnnotationAndOptions() {
     LabzenWebProcessor processor = new LabzenWebProcessor();
 
-    Assertions.assertEquals(java.util.Set.of(APT_ANNOTATION_LABZEN_CONTROLLER),
-        processor.getSupportedAnnotationTypes(), "注解声明应只覆盖 @LabzenController");
+    Assertions.assertEquals(java.util.Set.of(APT_ANNOTATION_LABZEN_REST_CONTROLLER),
+        processor.getSupportedAnnotationTypes(), "注解声明应只覆盖 @LabzenRestController");
     Assertions.assertTrue(processor.getSupportedSourceVersion().compareTo(SourceVersion.RELEASE_21) >= 0);
     Assertions.assertTrue(processor.getSupportedOptions().containsAll(java.util.Set.of(CONFIG_DIR, DUMP_SOURCE)));
   }

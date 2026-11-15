@@ -36,7 +36,7 @@ import java.lang.annotation.*;
  * </pre>
  */
 @Documented
-@Retention(RetentionPolicy.SOURCE)
+@Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.METHOD)
 public @interface Call {
 

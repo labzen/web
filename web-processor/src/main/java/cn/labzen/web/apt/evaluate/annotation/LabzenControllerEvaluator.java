@@ -11,7 +11,7 @@ import com.squareup.javapoet.TypeName;
 import java.util.List;
 import java.util.Map;
 
-import static cn.labzen.web.apt.definition.TypeNames.APT_ANNOTATION_LABZEN_CONTROLLER;
+import static cn.labzen.web.apt.definition.TypeNames.APT_ANNOTATION_LABZEN_REST_CONTROLLER;
 
 /**
  *
@@ -28,7 +28,7 @@ public final class LabzenControllerEvaluator implements MethodAnnotationErasable
   @Override
   public void init(AnnotationProcessorContext context) {
     supportedAnnotationType = TypeName.get(context.elements()
-                                                  .getTypeElement(APT_ANNOTATION_LABZEN_CONTROLLER)
+                                                  .getTypeElement(APT_ANNOTATION_LABZEN_REST_CONTROLLER)
                                                   .asType());
   }
 

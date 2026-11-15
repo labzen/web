@@ -6,7 +6,7 @@ public final class TypeNames {
   public static final String APT_ANNOTATION_CACHING = "cn.labzen.web.api.annotation.Caching";
   public static final String APT_ANNOTATION_CALL = "cn.labzen.web.api.annotation.Call";
   public static final String APT_ANNOTATION_CRYPTO = "cn.labzen.web.api.annotation.Crypto";
-  public static final String APT_ANNOTATION_LABZEN_CONTROLLER = "cn.labzen.web.api.annotation.LabzenController";
+  public static final String APT_ANNOTATION_LABZEN_REST_CONTROLLER = "cn.labzen.web.api.annotation.LabzenRestController";
   public static final String APT_ANNOTATION_MAPPING_VERSION = "cn.labzen.web.api.annotation.MappingVersion";
   public static final String APT_ANNOTATION_MONITOR = "cn.labzen.web.api.annotation.Monitor";
   public static final String APT_ANNOTATION_THRESHOLD = "cn.labzen.web.api.annotation.Threshold";

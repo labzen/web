@@ -165,4 +165,74 @@ public interface WebCoreConfiguration {
    */
   @Item(path = "log.config-update-interval", required = false, defaultValue = "30")
   int apiLogProgrammaticConfigUpdateInterval();
+
+  // ===================================================================================================================
+  // 控制器启动期处理
+  // ===================================================================================================================
+
+  /**
+   * 是否在应用启动期发现 Controller 接口并产出实现物，默认 true
+   */
+  @Item(path = "core.controller.enable-startup-initialize", required = false, defaultValue = "true")
+  boolean enableStartupInitialize();
+
+  /**
+   * Controller 实现方式，默认 PROXY（JDK 动态代理）；SUBCLASS 使用 ByteBuddy 生成子类
+   */
+  @Item(path = "core.controller.implement-mode", required = false, defaultValue = "PROXY")
+  ControllerImplementMode controllerImplementMode();
+
+  /**
+   * SUBCLASS 模式下的实现类名后缀，默认 Impl
+   */
+  @Item(path = "core.controller.implement-class-suffix", required = false, defaultValue = "Impl")
+  String controllerImplementClassSuffix();
+
+  /**
+   * Controller 接口扫描包，英文逗号分隔多个包路径；留空时以应用主类所在包为根
+   */
+  @Item(path = "core.controller.scan-packages", required = false, defaultValue = "")
+  String controllerScanPackages();
+
+  /**
+   * 是否把实现物的诊断产物写入 target/labzen-generated，仅用于排查，默认 false
+   */
+  @Item(path = "core.controller.dump-generated-class", required = false, defaultValue = "false")
+  boolean controllerDumpGeneratedClass();
+
+  /**
+   * 是否对接口建模结果执行硬校验，校验失败使启动失败，默认 true
+   */
+  @Item(path = "core.controller.strict-validation", required = false, defaultValue = "true")
+  boolean controllerStrictValidation();
+
+  /**
+   * 标准资源入参的绑定方式，可选 FORM、JSON，默认 FORM
+   */
+  @Item(path = "core.controller.resource-binding", required = false, defaultValue = "FORM")
+  String controllerResourceBinding();
+
+  /**
+   * 是否启用 API 版本控制，默认 true
+   */
+  @Item(path = "core.controller.version.enable", required = false, defaultValue = "true")
+  boolean controllerVersionEnabled();
+
+  /**
+   * 未标注 {@code @MappingVersion} 时使用的默认版本号，默认 1
+   */
+  @Item(path = "core.controller.version.base", required = false, defaultValue = "1")
+  int controllerVersionBase();
+
+  /**
+   * HEADER 方式下 vnd 名称，默认 app
+   */
+  @Item(path = "core.controller.version.header-vnd", required = false, defaultValue = "app")
+  String controllerVersionHeaderVnd();
+
+  /**
+   * PARAMETER 方式下的版本参数名，默认 version
+   */
+  @Item(path = "core.controller.version.param", required = false, defaultValue = "version")
+  String controllerVersionParam();
 }

@@ -1,6 +1,8 @@
 package cn.labzen.web.api.controller;
 
 import cn.labzen.web.api.annotation.ResourceBody;
+import cn.labzen.web.api.annotation.StandardEndpoint;
+import cn.labzen.web.api.definition.StandardEndpointKind;
 import cn.labzen.web.api.response.result.Result;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -16,12 +18,15 @@ import org.springframework.web.multipart.MultipartFile;
  */
 public interface FileController<RB> extends LabzenController {
 
+  @StandardEndpoint(StandardEndpointKind.FILE_EXPORT)
   @PostMapping("export-{format}")
   Result exports(@ResourceBody RB resource, @PathVariable String format);
 
+  @StandardEndpoint(StandardEndpointKind.FILE_IMPORT)
   @PostMapping("import")
   Result imports(@RequestParam("file") MultipartFile multipartFile);
 
+  @StandardEndpoint(StandardEndpointKind.FILE_IMPORT_TEMPLATE)
   @GetMapping("import-template")
   Result importTemplate();
 }

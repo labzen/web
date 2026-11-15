@@ -13,7 +13,7 @@ import java.util.ServiceLoader;
 /**
  * Controller 接口合法性检查处理器
  * <p>
- * 在处理流程的最早阶段执行，负责验证被 @LabzenController 注解的接口是否符合规范，
+ * 在处理流程的最早阶段执行，负责验证被 @LabzenRestController 注解的接口是否符合规范，
  * 并初始化所有后续处理所需的评价器。
  */
 public final class PrepareProcessor implements InternalProcessor {
@@ -27,11 +27,11 @@ public final class PrepareProcessor implements InternalProcessor {
   public void process(ControllerContext context) {
     TypeElement source = context.getSource();
     if (source.getKind() != ElementKind.INTERFACE) {
-      context.getApc().messaging().warning("注解了 @LabzenController 的源文件必须是接口(interface)类");
+      context.getApc().messaging().warning("注解了 @LabzenRestController 的源文件必须是接口(interface)类");
     }
 
     if (source.getNestingKind() != NestingKind.TOP_LEVEL) {
-      context.getApc().messaging().warning("注解了 @LabzenController 的接口必须是顶级类");
+      context.getApc().messaging().warning("注解了 @LabzenRestController 的接口必须是顶级类");
     }
 
     context.setGenericsEvaluators(getClassGenerators(context));

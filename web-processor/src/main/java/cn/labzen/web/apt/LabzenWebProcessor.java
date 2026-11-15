@@ -31,7 +31,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import static cn.labzen.web.apt.definition.ProcessorOptions.CONFIG_DIR;
 import static cn.labzen.web.apt.definition.ProcessorOptions.DUMP_SOURCE;
-import static cn.labzen.web.apt.definition.TypeNames.APT_ANNOTATION_LABZEN_CONTROLLER;
+import static cn.labzen.web.apt.definition.TypeNames.APT_ANNOTATION_LABZEN_REST_CONTROLLER;
 
 /**
  * Labzen Web 注解处理器。
@@ -47,7 +47,7 @@ import static cn.labzen.web.apt.definition.TypeNames.APT_ANNOTATION_LABZEN_CONTR
  *   <li>不声明已处理任何注解，保证 Lombok 等修改 AST 的处理器完整执行。</li>
  * </ul>
  */
-@SupportedAnnotationTypes(APT_ANNOTATION_LABZEN_CONTROLLER)
+@SupportedAnnotationTypes(APT_ANNOTATION_LABZEN_REST_CONTROLLER)
 public class LabzenWebProcessor extends AbstractProcessor implements Closeable {
 
   private static final Comparator<InternalProcessor> PROCESSOR_COMPARATOR = Comparator.comparing(InternalProcessor::priority);
