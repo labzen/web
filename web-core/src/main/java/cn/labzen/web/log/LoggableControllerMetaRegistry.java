@@ -3,8 +3,10 @@ package cn.labzen.web.log;
 import cn.labzen.logger.Loggers;
 import cn.labzen.logger.kernel.LabzenLogger;
 import cn.labzen.logger.kernel.enums.Status;
+import cn.labzen.meta.Labzens;
 import cn.labzen.web.api.log.registry.ControllerMeta;
 import cn.labzen.web.api.log.registry.ControllerMethodMeta;
+import cn.labzen.web.meta.WebCoreConfiguration;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.common.collect.Maps;
@@ -69,6 +71,19 @@ public final class LoggableControllerMetaRegistry implements SmartInitializingSi
   public void afterSingletonsInstantiated() {
     Map<String, ControllerMeta> loaded = loadAllMetaFiles();
     this.registry = loaded;
+
+    if (loaded.isEmpty()) {
+      if (Labzens.configurationWith(WebCoreConfiguration.class).apiLogEnabled()) {
+        logger.atInfo()
+              .scene(LOGGER_SCENE_API_LOG_INIT)
+              .status(Status.IMPORTANT)
+              .log("未发现 Controller 元数据文件（{}*{}）：接口标题、方法别名等增强信息不参与 API 日志，"
+                       + "请求与响应基础日志不受影响",
+                   META_RESOURCE_PATH, META_FILE_SUFFIX);
+      }
+      return;
+    }
+
     logger.atInfo()
           .scene(LOGGER_SCENE_API_LOG_INIT)
           .status(Status.SUCCESS)

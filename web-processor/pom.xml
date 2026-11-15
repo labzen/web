@@ -78,6 +78,15 @@
 
   <build>
     <plugins>
+      <!-- 该模块仅保留源码与本地 reactor 验证，不随发布产物下发 -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-deploy-plugin</artifactId>
+        <configuration>
+          <skip>true</skip>
+        </configuration>
+      </plugin>
+
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-compiler-plugin</artifactId>
