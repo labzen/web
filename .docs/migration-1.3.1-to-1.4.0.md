@@ -395,8 +395,8 @@ web:
 |---|---|
 | 接口结构 | 由 SpringDoc 反射得到，路径、方法、参数、请求体结构均正确 |
 | 标准端点文案 | 接口方法上的 `@StandardEndpoint` + 内置模板提供摘要、说明、成功响应描述与参数说明 |
-| 响应信封 | 返回 `Result` 呈现 `code` / `message` / `value`；`FileResult` 呈现二进制流 |
 | `servers[].url` | 按 context-path + API 前缀修正 |
+| `Meta` / `Pagination` / `Cache` / `Security` 组件 | 全局定制器登记进 `components.schemas`，并登记统一 `200` 响应说明 |
 
 `@StandardEndpoint` 覆盖的端点类型（`StandardEndpointKind`）：
 
@@ -421,7 +421,8 @@ web:
 - 自定义方法的 Javadoc（摘要、说明）；
 - DTO 字段 Javadoc → schema `description`；
 - 枚举常量 Javadoc → `可选值：A：释义；B：释义`；
-- Bean Validation 约束 → schema 属性（`NotNull` / `Size` / `Min` / `Max` / `Pattern` 等的中文呈现）。
+- Bean Validation 约束 → schema 属性（`NotNull` / `Size` / `Min` / `Max` / `Pattern` 等的中文呈现）；
+- `Result` 响应信封的统一呈现与 `FileResult` 的二进制流标记（无元数据时按类型反射产出结构，不再强制套用信封）。
 
 ### 8.3 需要完整文档时的两条路径
 
