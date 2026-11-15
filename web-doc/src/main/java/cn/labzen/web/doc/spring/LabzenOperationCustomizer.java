@@ -28,7 +28,8 @@ import java.lang.reflect.Method;
  * 在 SpringDoc 反射出 {@link Operation} 后、最终渲染前执行（{@code Ordered} 取较低优先级，确保最后执行、不覆盖
  * 用户 {@code @Operation} 显式注解）：从 {@link HandlerMethod#getBeanType()} 定位 Controller 元数据，
  * 经 {@link StructureFingerprint} 比对结构指纹并按 {@code mismatch-policy} 裁决实际合并策略，
- * 再由 {@link WebDocMerger} 补齐接口描述、{@code operationId} 与请求参数描述。
+ * 再由 {@link WebDocMerger} 补齐接口描述、{@code operationId} 与请求参数描述；元数据缺失时该步跳过，
+ * 仅按反射结果呈现。
  * <p>
  * 对返回 {@code Result}（labzen 标准响应信封接口，非 {@code FileResult}）的接口，额外合成信封 schema：
  * 以 {@code code / message / value} 描述标准结构，使文档呈现与运行时 JSON 一致。其中 {@code value} 为业务数据，
@@ -52,6 +53,18 @@ public class LabzenOperationCustomizer implements OperationCustomizer, Ordered {
 
   @Override
   public Operation customize(@Nonnull Operation operation, @Nonnull HandlerMethod handlerMethod) {
+    OperationDoc opDoc = repository.findOperation(handlerMethod);
+    Operation result = mergeMetadata(operation, handlerMethod, opDoc);
+    applyResultEnvelopeIfNeeded(result, handlerMethod);
+    applyFileResultIfNeeded(result, handlerMethod, opDoc);
+    return result;
+  }
+
+  /**
+   * 按 APT 元数据补齐接口描述、{@code operationId} 与参数描述；元数据缺失或合并策略为
+   * {@link MergePolicy#REFLECTION_ONLY} 时原样返回，仅按反射结果呈现。
+   */
+  private Operation mergeMetadata(Operation operation, HandlerMethod handlerMethod, OperationDoc opDoc) {
     DocMetadata meta = repository.getMetadata(handlerMethod.getBeanType());
     if (meta == null) {
       return operation;
@@ -62,11 +75,7 @@ public class LabzenOperationCustomizer implements OperationCustomizer, Ordered {
     if (effective == MergePolicy.REFLECTION_ONLY) {
       return operation;
     }
-    OperationDoc opDoc = repository.findOperation(handlerMethod);
-    Operation merged = opDoc == null ? operation : merger.mergeOperation(operation, opDoc, effective);
-    applyResultEnvelopeIfNeeded(merged, handlerMethod);
-    applyFileResultIfNeeded(merged, handlerMethod, opDoc);
-    return merged;
+    return opDoc == null ? operation : merger.mergeOperation(operation, opDoc, effective);
   }
 
   /**
