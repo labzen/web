@@ -10,6 +10,7 @@ import cn.labzen.web.spring.runtime.LabzenExceptionCatchingFilter;
 import cn.labzen.web.spring.runtime.LabzenHandlerExceptionResolver;
 import cn.labzen.web.spring.runtime.LabzenRequestBodyCachingFilter;
 import cn.labzen.web.spring.runtime.LabzenRestRequestHandlerInterceptor;
+import cn.labzen.web.startup.ControllerMethodResolver;
 import cn.labzen.web.util.RequestPaths;
 import com.google.common.base.Strings;
 import jakarta.annotation.Nonnull;
@@ -69,7 +70,7 @@ public class LabzenWebConfigurer implements WebMvcConfigurer, ApplicationContext
             .scene(LOGGER_SCENE_WEB_INIT)
             .log("系统 API 请求路径统一前缀为：'/" + apiPathPrefix + "'");
 
-      configurer.addPathPrefix(apiPathPrefix, predicate -> true);
+      configurer.addPathPrefix(apiPathPrefix, type -> !ControllerMethodResolver.isFrameworkEndpoint(type));
     }
   }
 

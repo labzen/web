@@ -6,6 +6,7 @@ import cn.labzen.web.api.response.result.Result;
 import cn.labzen.web.exception.RequestException;
 import cn.labzen.web.meta.WebCoreConfiguration;
 import cn.labzen.web.response.format.CompositeResponseFormatter;
+import cn.labzen.web.startup.ControllerMethodResolver;
 import jakarta.annotation.Nonnull;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -62,6 +63,9 @@ public class LabzenRestResponseBodyAdvice implements ResponseBodyAdvice<Object>,
   @Override
   public boolean supports(@Nonnull MethodParameter returnType,
                           @Nonnull Class<? extends HttpMessageConverter<?>> converterType) {
+    if (ControllerMethodResolver.isFrameworkEndpoint(returnType.getContainingClass())) {
+      return false;
+    }
     return processAllRestResponse || Result.class.isAssignableFrom(returnType.getParameterType());
   }
 

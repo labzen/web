@@ -44,6 +44,24 @@ public final class ControllerMethodResolver {
   }
 
   /**
+   * 判断是否为框架自带的端点控制器
+   * <p>
+   * 文档、健康检查等设施端点的映射不参与业务 API 的路径前缀与版本落型。
+   *
+   * @param type 控制器类型
+   * @return 属于框架设施返回 {@code true}
+   */
+  public static boolean isFrameworkEndpoint(Class<?> type) {
+    if (type == null) {
+      return false;
+    }
+    String name = type.getName();
+    return name.startsWith("org.springdoc.")
+           || name.startsWith("org.springframework.")
+           || name.startsWith("top.nextdoc4j.");
+  }
+
+  /**
    * 把实现物上的方法还原为接口方法
    *
    * @param handlerType 实现物类型，可为 Controller 接口本身

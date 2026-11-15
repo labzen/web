@@ -102,8 +102,10 @@ public class LabzenControllerHandlerMapping extends RequestMappingHandlerMapping
       info = info.mutate().paths("", "/").options(configuration).build();
     }
 
-    info = ControllerVersionResolver.apply(info, mappingMethod, mappingType, versionOptions, configuration);
-    info = ControllerPathPrefixResolver.apply(info, mappingType, getPathPrefixes(), valueResolver, configuration);
+    if (!ControllerMethodResolver.isFrameworkEndpoint(mappingType)) {
+      info = ControllerVersionResolver.apply(info, mappingMethod, mappingType, versionOptions, configuration);
+      info = ControllerPathPrefixResolver.apply(info, mappingType, getPathPrefixes(), valueResolver, configuration);
+    }
 
     warnOnResourceBodyWithoutBody(info, mappingMethod);
     return info;
