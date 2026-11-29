@@ -31,7 +31,7 @@
 throw new Error("Unresolved compilation problem: \n\t... cannot be resolved\n");
 ```
 
-该现象在 `.archives/compiler-requirement-javac.md` 中有完整记录，其特征是"编译无错误、字节码被占位实现污染"，并会沿依赖链级联。所谓 `super_class` 丢失属于这类占位字节码或符号未完成的表现，不是 javac 把类文件的 `super_class` 字段写错。
+该现象在 `.archives/javac编译器要求.md` 中有完整记录，其特征是"编译无错误、字节码被占位实现污染"，并会沿依赖链级联。所谓 `super_class` 丢失属于这类占位字节码或符号未完成的表现，不是 javac 把类文件的 `super_class` 字段写错。
 
 ### 2.2 已确认的问题点
 
@@ -46,7 +46,7 @@ throw new Error("Unresolved compilation problem: \n\t... cannot be resolved\n");
 | P1-2 | `LabzenWebProcessor.java`、`DeferredController.java`、`internal/element/ElementClass.java` | 跨轮持有 `TypeElement` / `TypeMirror`；静态 `ThreadLocal<AnnotationProcessorContext>` 无 `remove()`；带状态的 `InternalProcessor` 实例被缓存 | 增量编译复用处理器实例或编译线程时，符号与状态跨编译串扰 |
 | P1-3 | `LabzenWebProcessor.process()` | 无条件 `return true`，含 `processingOver()` 轮 | 声明已处理注解，属规范瑕疵 |
 | P2 | `LabzenWebProcessor.java`、`processor/DocumentProcessor.java` | 固定 `@SupportedSourceVersion(RELEASE_21)`、未声明 `-A` 选项、最后一轮 `getTypeElement` 无空值检查、文档阶段异常仅输出 `t.getMessage()` | 诊断信息不足，掩盖现场 |
-| P3 | `.archives/compiler-requirement-javac.md` | 生成的 ControllerImpl 委托 Service 层，参数 DTO/Entity 依赖 Lombok 增强，并可继续继承基类 | 生成代码的间接依赖链比一般 APT 深，同轮编译时依赖类型可能尚未就绪 |
+| P3 | `.archives/javac编译器要求.md` | 生成的 ControllerImpl 委托 Service 层，参数 DTO/Entity 依赖 Lombok 增强，并可继续继承基类 | 生成代码的间接依赖链比一般 APT 深，同轮编译时依赖类型可能尚未就绪 |
 
 ### 2.3 已排除的因素
 
@@ -64,8 +64,8 @@ throw new Error("Unresolved compilation problem: \n\t... cannot be resolved\n");
 | B 配置加载 | `config/ConfigLoader.java` | 只做文件系统读取，不访问 Filer/Elements/Types；配置目录支持 `-Alabzen.web.config=<dir>`，未指定时从当前工作目录向上定位含 `pom.xml` 的模块根与项目根；读取失败降级为 WARNING |
 | B 跨轮状态 | `DeferredController.java`、`internal/context/ControllerContext.java` | 延迟队列与已处理集合只存全限定名，元素在对应轮次重新 `getTypeElement` 解析；基础 Controller 类型按需解析 |
 | B 状态复位与诊断 | `processor/InternalProcessor.java`、`EvaluateMethodsProcessor.java`、`MetadataGenerateProcessor.java`、`DocumentProcessor.java`、`internal/ClassCreator.java` | `reset()` 释放有状态内部处理器；文档阶段失败输出完整堆栈；诊断开关从 `processingEnv.getOptions()` 读取 |
-| C 顺序治理 | `.archives/compiler-requirement-javac.md` | 消费方用 `annotationProcessorPaths` 声明 `lombok → lombok-mapstruct-binding → mapstruct-processor → web-processor` |
-| D 文档 | `.archives/compiler-requirement-javac.md` | 显式处理器顺序为首要措施；`forceLegacyJavacApi` 为兜底并说明其代价 |
+| C 顺序治理 | `.archives/javac编译器要求.md` | 消费方用 `annotationProcessorPaths` 声明 `lombok → lombok-mapstruct-binding → mapstruct-processor → web-processor` |
+| D 文档 | `.archives/javac编译器要求.md` | 显式处理器顺序为首要措施；`forceLegacyJavacApi` 为兜底并说明其代价 |
 | E 回归门禁 | `src/test/java/cn/labzen/web/apt/LombokCoexistTest.java` | 三个用例：SPI 只注册一个处理器、注解/选项契约、真实 Lombok 共存编译（走 Filer 路径，反射断言 `super_class` 与 `getName`/`setName`） |
 | F 构建安全 | `LabzenWebProcessor.java` | 所有失败路径只报 WARNING，不向消费者编译报 ERROR；实现 `Closeable.close()` 并在 `init` 复位，异常中断的编译不把状态带到下一轮 |
 | F 生成幂等 | `ClassCreator.java`、`DocumentProcessor.java`、`MetadataGenerateProcessor.java` | `createSourceFile` / `createResource` 遇到 `FilerException`（该类型或资源已存在）时沿用既有产物，不中断该控制器 |
@@ -167,7 +167,7 @@ javac 指定了 `-processorpath` 后只从该路径发现处理器，`target/cla
 
 ### 6.2 Maven 构建配置
 
-- `annotationProcessorPaths` 按 `lombok → lombok-mapstruct-binding → mapstruct-processor → web-processor` 声明，版本属性按业务方实际配置替换；完整片段见 `.archives/compiler-requirement-javac.md`。
+- `annotationProcessorPaths` 按 `lombok → lombok-mapstruct-binding → mapstruct-processor → web-processor` 声明，版本属性按业务方实际配置替换；完整片段见 `.archives/javac编译器要求.md`。
 - `compilerId` 为 `javac`，保留 `<parameters>true</parameters>`（生成代码依赖方法参数名）。
 - 记录 `forceLegacyJavacApi` 是否仍存在，并分别记录"保留 / 移除"两种情况下的编译表现，用于判断该参数是否在掩盖问题。
 
@@ -212,7 +212,7 @@ javac 指定了 `-processorpath` 后只从该路径发现处理器，`target/cla
 | H5 | proceed-on-error 生成占位字节码，表现为父类或成员缺失 | class 中检索 `Unresolved compilation problem`，`javap -verbose` 检查 `super_class` |
 | H6 | 生成代码引用的业务 DTO 与 DTO 的 Lombok 产物处于同一编译批次，依赖尚未就绪 | 用 dump 开关查看生成源码；把该 DTO 改为预编译类或拆分模块后复测 |
 
-H6 与 `.archives/compiler-requirement-javac.md` 记录的"ECJ 同轮编译 + 深依赖链"一致，属于库侧无法单方面消除的架构性约束。
+H6 与 `.archives/javac编译器要求.md` 记录的"ECJ 同轮编译 + 深依赖链"一致，属于库侧无法单方面消除的架构性约束。
 
 ## 8. 请业务方提供的信息
 
@@ -228,6 +228,6 @@ H6 与 `.archives/compiler-requirement-javac.md` 记录的"ECJ 同轮编译 + �
 
 ## 9. 参考
 
-- `.archives/compiler-requirement-javac.md` — 编译器要求、消费方配置、ECJ proceed-on-error 现象记录
+- `.archives/javac编译器要求.md` — 编译器要求、消费方配置、ECJ proceed-on-error 现象记录
 - `web-processor/src/test/java/cn/labzen/web/apt/LombokCoexistTest.java` — Lombok 共存回归门禁
 - `web-processor/src/main/java/cn/labzen/web/apt/LabzenWebProcessor.java` — 处理器当前实现

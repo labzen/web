@@ -14,7 +14,7 @@
 |---|---------|------|
 | 1 | 「OpenAPI 3.2 + Knife4j」存在版本绑定：上游 Knife4j `com.github.xiaoymin` 4.5.0（2024-01-08，最终版本）不具备 3.2 消费能力；支持合法 3.2 JSON 消费的是 `knife4j-next`（`com.baizhukui`）5.7.0+ 的 React UI。消费方 UI 选型必须一并确定 | §3 |
 | 2 | 「APT 直接输出一份聚合 `openapi.json`」与增量编译、`Filer` 单路径单次写入约束冲突。推荐每 Controller 一份分片 JSON，聚合交给构建期合并或框架文档端点 | §4 D3 |
-| 3 | 注释的结构化解析依赖 javac Tree API，且参数名保真依赖 `-parameters`。这两项应作为消费方的编译前置条件，与 `.archives/compiler-requirement-javac.md` 的既有约束合并管理 | §4 D1 / D6 |
+| 3 | 注释的结构化解析依赖 javac Tree API，且参数名保真依赖 `-parameters`。这两项应作为消费方的编译前置条件，与 `.archives/javac编译器要求.md` 的既有约束合并管理 | §4 D1 / D6 |
 
 **这条路线的独特价值（正向结论）：**
 
@@ -42,7 +42,7 @@
 | 编译期配置 | `apt/config/ConfigLoader.java:25-71`、`ConfigKeys.java` | `labzen.web.config`（Properties），模块级 + Maven 根级合并；含 `processor.api-version.*`、`processor.resource-binding` 等 |
 | Controller 注解 | `web-api/.../annotation/`（11 个 `public @interface`） | 9 个 `@Retention(SOURCE)`、`ResourceBody` 为 CLASS、`APIVersion` 为 RUNTIME；请求映射使用 Spring MVC 原生注解，无自定义映射注解 |
 | 运行时语义 | `web-core/.../spring/LabzenWebConfigurer.java:57-70`、`LabzenVersionedApiRequestMappingHandlerMapping.java:47-72`、`response/out/Response.java:13` | 全局前缀默认 `/api`；版本 carrier 影响 URI / `produces` / 请求参数；响应统一为 `Response(code, message, meta, data)` |
-| HTTP 状态口径 | `.archives/http-status-response-policy.md:3-15` | HTTP 恒 200，真实状态承载于信封 `code` |
+| HTTP 状态口径 | `.archives/HTTP状态码响应口径.md:3-15` | HTTP 恒 200，真实状态承载于信封 `code` |
 | 文档生态依赖 | 5 个 pom + 全仓检索 `swagger\|springdoc\|knife4j\|@Operation\|@Schema` | **0 命中**，无既有实现或冲突需兼容 |
 | 规划状态 | `TODO.md:7` | `- [ ] 自动生成API文档` 为未完成项 |
 
@@ -101,7 +101,7 @@
 - `Elements.getDocComment(Element)` 是 JSR 269 标准方法，对**参与本轮编译的源码元素**返回 Javadoc 原文；对 classpath 中已编译的二进制元素返回 `null`。
 - 方法参数 `VariableElement` 上没有独立的 docComment，`@param` 描述属于**方法注释的块标签**。因此「解析参数注释」等价于解析方法 Javadoc 的块标签，不能对每个参数单独调用 `getDocComment` 了事。
 - 建议优先使用 JDK 21 自带的 `com.sun.source.util.DocTrees` + `com.sun.source.doctree.DocCommentTree` 做结构化解析：可稳定取得首句、正文、`@param` / `@return` / `@deprecated` 块标签及其名称与描述，属于 `jdk.compiler` 公开 API，无需引入 javaparser / qdox 等第三方依赖。`Elements.getDocComment` + 正则块标签切分作为降级路径。
-- `DocTrees` / `Trees` 属 javac Tree API，ECJ 支持不完整，与 `.archives/compiler-requirement-javac.md` 已确立的「必须使用 javac」约束方向一致，应把 javac 写成文档生成能力的显式前置条件。
+- `DocTrees` / `Trees` 属 javac Tree API，ECJ 支持不完整，与 `.archives/javac编译器要求.md` 已确立的「必须使用 javac」约束方向一致，应把 javac 写成文档生成能力的显式前置条件。
 - **POC 验收点**：在现有 `compile-testing` 测试（`APTTest`）中，对带中文 Javadoc 与 `@param` 的 `MenuController.txt` 验证 `getDocComment` 与 `DocTrees` 在 JDK 21 + javac 下的实际行为，包括 Javadoc 中 HTML 标签、`{@link}`、`@inheritDoc` 的表现。
 
 ### D2 内置父接口的注释不可见
@@ -141,7 +141,7 @@
 
 - 统一信封 `Response(int code, String message, Meta meta, Object data)`，HTTP 恒 200，真实状态在 `code`；分页时 `meta.pagination` 承载分页信息、`data` 为 `records()`；`FileResult` 是二进制下载例外。
 - 建议在 `components.schemas` 中固定 `ResponseEnvelope` / `Meta` / `Pagination` 等 schema，具体 `data` 用 `allOf` 或引用具体 DTO schema 组合；`FileResult` 输出 `application/octet-stream` + `format: binary`。
-- 绑定失败 / 校验失败 / 业务异常同样以 HTTP 200 + 信封 `code` 表达，**不可写成 HTTP 4xx 响应**，否则与 `.archives/http-status-response-policy.md` 的口径冲突。错误码集合可放入 `code` 的枚举或 `x-*` 扩展说明。
+- 绑定失败 / 校验失败 / 业务异常同样以 HTTP 200 + 信封 `code` 表达，**不可写成 HTTP 4xx 响应**，否则与 `.archives/HTTP状态码响应口径.md` 的口径冲突。错误码集合可放入 `code` 的枚举或 `x-*` 扩展说明。
 
 ### D8 `components.schemas` 的完整性
 
@@ -270,7 +270,7 @@
 | 响应信封与结果类型 | `web-api/src/main/java/cn/labzen/web/api/response/out/Response.java`、`response/result/` |
 | 运行时编译期产物消费范例 | `web-core/src/main/java/cn/labzen/web/log/LoggableControllerMetaRegistry.java` |
 | 全局前缀与版本路由 | `web-core/src/main/java/cn/labzen/web/spring/LabzenWebConfigurer.java`、`LabzenVersionedApiRequestMappingHandlerMapping.java` |
-| 编译前置约束 / HTTP 口径 | `.archives/compiler-requirement-javac.md`、`.archives/http-status-response-policy.md`、`.archives/resource-body-binding.md` |
+| 编译前置约束 / HTTP 口径 | `.archives/javac编译器要求.md`、`.archives/HTTP状态码响应口径.md`、`.archives/资源入参绑定.md` |
 | APT 测试入口 | `web-processor/src/test/java/cn/labzen/web/apt/APTTest.java`、`src/test/resources/MenuController.txt` |
 
 ## 附录 B：外部资料来源

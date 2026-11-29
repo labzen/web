@@ -2,7 +2,7 @@
 
 > 文档性质：方案评估与架构设计（结论、边界、风险与决策清单，不含实现代码变更）
 > 评估日期：2026-11-10
-> 关联文档：`openapi-apt-generation-assessment.md` 为「APT 产出静态 OpenAPI JSON」路线的并列评估。
+> 关联文档：`OpenAPI的APT生成方案评估.md` 为「APT 产出静态 OpenAPI JSON」路线的并列评估。
 
 ## 0. 结论摘要
 
@@ -344,8 +344,8 @@ web:
 | 现有编译期 JSON 产物与运行时消费范式 | `web-processor/src/main/java/cn/labzen/web/apt/processor/MetadataGenerateProcessor.java`、`web-core/src/main/java/cn/labzen/web/log/LoggableControllerMetaRegistry.java` |
 | 生成代码注解与参数注解能力 | `web-processor/src/main/java/cn/labzen/web/apt/internal/ClassCreator.java` |
 | 自动装配注册点 | `web-core/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports` |
-| HTTP 状态码口径 | `.archives/http-status-response-policy.md` |
-| 并列方案评估 | `.archives/openapi-apt-generation-assessment.md` |
+| HTTP 状态码口径 | `.archives/HTTP状态码响应口径.md` |
+| 并列方案评估 | `.archives/OpenAPI的APT生成方案评估.md` |
 
 ## 附录 B：外部资料来源
 

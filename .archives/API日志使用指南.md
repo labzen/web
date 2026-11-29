@@ -180,7 +180,7 @@ methods:
     conditionExpression: "username contains '张三' AND status = active"
 ```
 
-详细语法、运算符列表、逻辑组合、约束规则等请参见 [条件表达式使用指南](./api-logging-condition-expression.md)。
+详细语法、运算符列表、逻辑组合、约束规则等请参见 [条件表达式使用指南](./API日志条件表达式指南.md)。
 
 ### 程序化注册
 

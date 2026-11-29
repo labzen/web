@@ -12,7 +12,7 @@
 
 ### 1.1 背景
 
-业务方项目在修改几次代码后，IDEA 下增量编译或 Rebuild 会失败，怀疑与 `web-processor` 的 APT 和 Lombok 之间的轮次争抢有关，真凶尚未完全定位。库侧已完成一轮 APT 规范化（标准 SPI 注册、`init` 不碰 Filer、不 claim 注解、跨轮不持有 `Element`、显式 `annotationProcessorPaths` 顺序），IDEA 编译仍未通过。相关事实与排查清单见 `.archives/apt-lombok-idea-compilation-assessment.md`。
+业务方项目在修改几次代码后，IDEA 下增量编译或 Rebuild 会失败，怀疑与 `web-processor` 的 APT 和 Lombok 之间的轮次争抢有关，真凶尚未完全定位。库侧已完成一轮 APT 规范化（标准 SPI 注册、`init` 不碰 Filer、不 claim 注解、跨轮不持有 `Element`、显式 `annotationProcessorPaths` 顺序），IDEA 编译仍未通过。相关事实与排查清单见 `.archives/APT与Lombok编译评估.md`。
 
 本方案的技术判断：**Controller 实现物在应用启动期产生，业务方编译期不参与该过程**。`web-processor` 不进入业务方的 javac 编译，Lombok 与 `web-processor` 的争抢链路在业务方工程中消失；业务方 IDEA 的增量编译链路上只剩 Lombok 及其自身处理器。
 
@@ -755,4 +755,4 @@ P4 与 P5 共用同一套建模与映射定制，P5 必须在 P4 之后。P6 可
 | 文档注解 | `web-api/src/main/java/cn/labzen/web/api/doc/LabzenApiDoc.java`、`.../annotation/runtime/APIVersion.java` |
 | 文档扩展点 | `web-doc/src/main/java/cn/labzen/web/doc/spring/{LabzenOperationCustomizer,WebDocModelConverter,LabzenGlobalOpenApiCustomizer}.java` |
 | 发布配置 | `pom.xml:22-33`、`cn.labzen:parent:21.3`（`maven-deploy-plugin` / `central-publishing-maven-plugin`） |
-| 相关评估 | `.archives/apt-lombok-idea-compilation-assessment.md`、`.archives/compiler-requirement-javac.md` |
+| 相关评估 | `.archives/APT与Lombok编译评估.md`、`.archives/javac编译器要求.md` |

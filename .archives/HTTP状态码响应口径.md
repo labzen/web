@@ -39,7 +39,7 @@
 - `web-core`：`LabzenHandlerExceptionResolver`（`responseWithMessage` / `responseWithData` / `responseNoData`）、
   `LabzenExceptionCatchingFilter#sendMessage`、`LabzenRestResponseBodyAdvice#handleLabzenRequestException`。
 - `web-core`：`WebCoreConfiguration` 新增配置项。
-- 文档：`resource-body-binding.md` 第 6 节关于状态码的说明需同步。
+- 文档：`资源入参绑定.md` 第 6 节关于状态码的说明需同步。
 
 ## 5. 验收点
 

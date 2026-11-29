@@ -2,8 +2,8 @@
 
 > 文档性质：实现层复评 + 可执行任务计划（不含实现代码变更）
 > 评估日期：2026-11-10
-> 方案基线：`openapi-springdoc-integration-assessment.md`（APT 元数据 + `web-doc` 运行时适配）
-> 并列方案：`openapi-apt-generation-assessment.md`（APT 产出静态 OpenAPI JSON）
+> 方案基线：`OpenAPI与SpringDoc集成方案评估.md`（APT 元数据 + `web-doc` 运行时适配）
+> 并列方案：`OpenAPI的APT生成方案评估.md`（APT 产出静态 OpenAPI JSON）
 
 ---
 
@@ -17,10 +17,10 @@
 | I2 | APT main scope **没有 Jackson/Gson**，且 `MetadataGenerateProcessor` 明确注释「避免在 APT 处理器中引入 Jackson/Gson」。元数据 JSON 需手写 writer，现有 `escapeJson` 只覆盖 `\` `"` `\n` `\r` `\t` | `web-processor/pom.xml:28-54`、`MetadataGenerateProcessor.java:65-114` | T0.2 |
 | I3 | `labzen.yml` 的 `@Configured` 来自 `cn.labzen.meta.configuration.annotation.Configured`，由 `cn.labzen:spring` 提供；`web-api` 不依赖它，只有 `web-core` 依赖 | `WebCoreConfiguration.java:3-12`、`web-core/pom.xml:61-63` | T0.6 |
 | I4 | SpringDoc 2.8 的 `ModelConverter` SPI 为 `io.swagger.v3.core.converter.ModelConverter`（来自 swagger-core），由 `ModelConverterRegistrar` 收集所有 `ModelConverter` **Spring Bean** 自动注册；无旧版 `ModelConverters` 中央单例 | T0.4 实测（SpringDoc 2.8.0） | T0.4 |
-| I5 | `DocTrees` 属 javac Tree API；`web-api` 内置父接口为二进制类，其 Javadoc 不可读 | `.archives/compiler-requirement-javac.md`、`EvaluateMethodsProcessor.collectMethods()` | T0.1 |
+| I5 | `DocTrees` 属 javac Tree API；`web-api` 内置父接口为二进制类，其 Javadoc 不可读 | `.archives/javac编译器要求.md`、`EvaluateMethodsProcessor.collectMethods()` | T0.1 |
 | I6 | `Filer.createSourceFile` 同路径单次写入；增量编译下每 Controller 一份元数据类可天然幂等，但需验证 | `MetadataGenerateProcessor.java:60-63` 的 `processedControllers` 去重 | T0.2 / T4.3 |
 | I7 | 元数据 JSON 是 APT 产物与运行时解析器之间的隐式契约，需要版本化，否则库版本错配时静默失真 | 本方案新增 | T0.6 |
-| I8 | 业务方需显式引入三组依赖，其中 NextDoc4j 不传递 SpringDoc | `openapi-springdoc-integration-assessment.md` §4.2 | T0.6 / T4.4 |
+| I8 | 业务方需显式引入三组依赖，其中 NextDoc4j 不传递 SpringDoc | `OpenAPI与SpringDoc集成方案评估.md` §4.2 | T0.6 / T4.4 |
 
 ---
 
@@ -68,7 +68,7 @@ public interface ApiDocMetadata {
 ### 1.4 Javadoc 解析与清洗
 
 - `DocTrees.instance(processingEnv)` + `DocCommentTree`：首句作 `summary`、正文作 `description`、`@param` 按参数名匹配、`@return` 作响应描述、`@deprecated` 映射 `deprecated`。
-- `Elements.getDocComment` 作为降级路径；ECJ 下 Tree API 不可用，按 `compiler-requirement-javac.md` 的既有约束给出明确诊断。
+- `Elements.getDocComment` 作为降级路径；ECJ 下 Tree API 不可用，按 `javac编译器要求.md` 的既有约束给出明确诊断。
 - 清洗规则：`{@link}` / `{@code}` 转内联代码、`<p>` 转空行、剥离 Javadoc 内联标签、按 `description.max-length` 截断。
 - 内置标准端点字典（T2.9 正式落地，详见 §1.8）：覆盖 `StandardController` 的 `create/edit/remove/removes/info/find` 与 `FileController` 的 `exports/imports/importTemplate`；目录文案为专业重写（非复用开发阶段 Javadoc），override 优先级为「开发者在定义接口中重声明并写注释 > 内置字典」。
 - `-parameters` 缺失时二进制父接口参数名会是 `argN`，文档阶段给出 WARNING 并跳过对应 `@param` 匹配。
@@ -282,8 +282,8 @@ public interface WebDocConfiguration {
 | T4.1 | **完成** | 根因修正：此前所谓「labzen-logger 在测试上下文 NPE」实为 web-doc 测试 classpath 缺日志实现——`spring-boot-starter-web` 为 `provided`，测试运行期无 logback，SLF4J 无可用 Provider 导致 labzen 日志门面初始化失败。解法：web-doc 测试引入 `spring-boot-starter-test`（test 作用域，带来 logback），Spring Boot 上下文即正常启动。已落地 `web-doc/src/test/.../integration`：`@SpringBootApplication` + 手写 `@RestController`/`@LabzenApiDoc` 示例控制器（元数据 JSON 符合 APT 输出格式、含 T2.9 标准方法文案）+ MockMvc 请求 `/v3/api-docs`，断言合并后的 summary/description/入参描述出现在 OpenAPI（UTF-8 解码）。`Tests run: 1, Failures: 0`。NextDoc4j/Knife4j 等 UI 为消费方渲染层（C8 已划出范围），核心 `/v3/api-docs` 已验证 |
 | T4.2 | **完成（自动化 8/9，C8 已划出范围）** | 基线文档 §8 九项验收标准的自动化断言已落地：<br>· C1 中文 operation description 出现在 `/v3/api-docs`（web-doc `ApiDocAcceptanceTest`）+ 业务方零 therapi 依赖（web-processor `APTTest` 断言生成代码不含 therapi；fixture 仅 `@LabzenController` + Javadoc，无文档注解 / 无 `annotationProcessorPaths` / 无 therapi）<br>· C2 标准响应信封（Meta/Pagination/Cache/Security 命名 schema + 200 响应，web-doc `ApiDocAcceptanceTest`）+ schema 段生成与 DTO schema 产物（web-processor `APTTest`）+ 字段描述合并语义（web-doc `WebDocMergerTest`）；注：孤立测试中 MenuDto 为预编译二进制类、源码 Javadoc 不可读，字段级抽取由真实同源构建覆盖<br>· C3 `/v3/api-docs` 的 paths 与运行时 `RequestMappingHandlerMapping` 注册一致（web-doc `ApiDocAcceptanceTest`，仅比较 `/sample` 下路径以排除 Boot 自动 `/error`）<br>· C4 `mismatch-policy` / `merge-policy` 各取值行为符合 §5（web-doc `MismatchPolicyResolverTest` 4 例 + `WebDocMergerTest` 策略矩阵；配置接口经 `WebDocMeta` 纳入注册表的读取链路由 `WebDocMetaTest` 2 例验证；默认 WARN+MERGE_FILL 由集成测试中文描述齐全面验证）<br>· C9 `openapi` 字段为 SpringDoc 决定的 3.x（web-doc `ApiDocAcceptanceTest`） |
 | T4.3 | **完成（自动化）** | 增量编译回归断言已落地于 web-processor `APTTest`：<br>· C5 编译成功且无 `FilerException`、同一 Controller 内 `methodName`（operationId）不重复<br>· C6 删除全部 Javadoc 仍能编译成功、仍生成合法 `Doc` 元数据类与注入 `@LabzenApiDoc` 的 Impl（`NoJavadocController.txt` fixture + `testNoJavadocStillGenerates`） |
-| T4.4 | **完成** | 产出 `.archives/api-doc-onboarding.md`：三组显式依赖（Maven/Gradle）、`@LabzenController` 接入步骤、`labzen.yml` 的 `web.doc.*` 配置表（enabled / merge-policy / mismatch-policy / server.api-prefix）、能力边界、生产暴露策略、FAQ |
-| T4.5 | **完成** | 产出 `.archives/api-doc-release-checklist.md`：模块坐标（web-api / web-processor / web-doc / web-core，版本 `revision=1.2.10`）、SpringDoc `2.8.0` 与 Boot 3.x 版本属性、版本兼容矩阵、`META-INF/services` 与 `AutoConfiguration.imports` 发布门禁、已知局限 |
+| T4.4 | **完成** | 产出 `.archives/API文档接入指南.md`：三组显式依赖（Maven/Gradle）、`@LabzenController` 接入步骤、`labzen.yml` 的 `web.doc.*` 配置表（enabled / merge-policy / mismatch-policy / server.api-prefix）、能力边界、生产暴露策略、FAQ |
+| T4.5 | **完成** | 产出 `.archives/API文档发布清单.md`：模块坐标（web-api / web-processor / web-doc / web-core，版本 `revision=1.2.10`）、SpringDoc `2.8.0` 与 Boot 3.x 版本属性、版本兼容矩阵、`META-INF/services` 与 `AutoConfiguration.imports` 发布门禁、已知局限 |
 
 > C7（未引入 SpringDoc 的业务工程无 `ClassNotFoundException`、给出接入诊断）已自动化：`web-doc` 的 `LabzenDocAutoConfigurationGuardTest`（5 例）以 `ApplicationContextRunner` + `FilteredClassLoader` 排除 `org.springdoc` / `io.swagger.v3` 整包，断言上下文启动无异常、自动配置类及其 Bean 均不装载，并静态校验 `@ConditionalOnClass(OperationCustomizer.class)` 门控存在；同一测试类验证 `LabzenDocDiagnostics`（`@ConditionalOnMissingClass`）在 SpringDoc 缺席时装载并输出依赖坐标提示、在 SpringDoc 存在时不装载，以及 `AutoConfiguration.imports` 对该类的登记。C8（NextDoc4j / Knife4j 双 UI 冒烟与在线调试）已划出 web-doc 交付范围，由基线文档 §8 第 8 项与发布清单 §5 记录。 |
 
@@ -343,4 +343,4 @@ public interface WebDocConfiguration {
 | 自动装配注册范式 | `web-core/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports` |
 | 模块清单与版本管理 | `pom.xml:14-19`、`web-parent/pom.xml:71-97` |
 | 各模块依赖 | `web-api/pom.xml:18-46`、`web-core/pom.xml:54-84`、`web-processor/pom.xml:28-83` |
-| 方案基线 | `.archives/openapi-springdoc-integration-assessment.md` |
+| 方案基线 | `.archives/OpenAPI与SpringDoc集成方案评估.md` |
